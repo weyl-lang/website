@@ -11,7 +11,7 @@ Although quantum bootstrap and Feynman-integral Integration-By-Parts (IBP) reduc
 
 ## Shared Algebraic-Reduction Architecture
 
-Both pipelines flow through Weyl's four-layer IR (`HIR → SIR → KIR → TIR`) while upholding design rule 1 (the LLM never touches coefficients or algebraic values) and design rule 2 (every result carries a static `Err = Trunc × EpiKind` tag). At the symbolic generation stage (HIR and SIR), the user declares an operator algebra or propagator family together with its symmetry constraints in `.weyl`, and `weyl-canonical` reduces products into canonical normal form—whether Weyl-ordered bosonic or fermionic words, trace words, or shift-operator monomials. In KIR, `weyl-cas` processes tens of millions of sparse relations using flat 8-byte-aligned term streams and 63-bit prime-field arithmetic (`weyl-num::Fp`). Finally, verified numerical blocks lower through TIR as either `TirKernel::SdpBlock` (exported as input files for an external SDPB) or `TirKernel::IbpSystem` (driving prime-field sparse elimination and rational reconstruction), preserving exact versus epistemic error provenance end to end.
+Both pipelines flow through Weyl's four-layer IR (`HIR → SIR → KIR → TIR`) while the LLM never touches coefficients or algebraic values and every result carries a static `Err = Trunc × EpiKind` tag. At the symbolic generation stage (HIR and SIR), the user declares an operator algebra or propagator family together with its symmetry constraints in `.weyl`, and `weyl-canonical` reduces products into canonical normal form—whether Weyl-ordered bosonic or fermionic words, trace words, or shift-operator monomials. In KIR, `weyl-cas` processes tens of millions of sparse relations using flat 8-byte-aligned term streams and 63-bit prime-field arithmetic (`weyl-num::Fp`). Finally, verified numerical blocks lower through TIR as either `TirKernel::SdpBlock` (exported as input files for an external SDPB) or `TirKernel::IbpSystem` (driving prime-field sparse elimination and rational reconstruction), preserving exact versus epistemic error provenance end to end.
 
 ## Part I: Quantum Mechanical and Matrix-Model Bootstrap
 
@@ -120,7 +120,7 @@ In both workflows, the `weyl-mcp` agent optimizes search efficiency while remain
 
 ```json
 {
-  "schema": "weyl.action/v1",
+  "schema": "weyl.action",
   "kind": "schedule.submit",
   "graph": "double_box_ibp@7c91e4",
   "plan": [
@@ -173,5 +173,5 @@ A common pitfall in finite-field IBP reconstruction is terminating CRT accumulat
 | **Output Error Tag** | `Epi{sdpb}` (external source, never `Exact`) | `Exact` (only after a priori bound + symbolic verification) |
 
 ::: info Deterministic Replay Across Both Workflows
-Every accepted MCP scheduling action is logged with input hashes and random seeds (prime selection, kinematic sample points). Running `weylc replay <log>` reproduces the exact same reduction or SDP bound bit-for-bit without invoking any LLM, as design rule 4 requires.
+Every accepted MCP scheduling action is logged with input hashes and random seeds (prime selection, kinematic sample points). Running `weylc replay <log>` reproduces the exact same reduction or SDP bound bit-for-bit without invoking any LLM.
 :::

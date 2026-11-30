@@ -41,7 +41,7 @@ define_language! {
 }
 ```
 
-为满足设计原则 4（跨机器逐位一致），饱和器不使用墙钟超时，而是以迭代轮数和节点配额封顶：
+为保证跨机器逐位一致，饱和器不使用墙钟超时，而是以迭代轮数和节点配额封顶：
 
 ```rust
 pub struct Limits {
@@ -159,7 +159,7 @@ pub struct NormalKey {
 
 ```json
 {
-  "schema": "weyl.action/v1",
+  "schema": "weyl.action",
   "kind": "rewrite.propose",
   "graph": "toric_boundary@a1b2c3",
   "rule": "external-candidate",

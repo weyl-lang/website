@@ -256,7 +256,7 @@ pub unsafe extern "C" fn llgs_rhs_kernel(
 }
 ```
 
-运行 `weylc` 对自旋电子学模型执行静态类型检查、ED 裁判交叉验证与 MLIR AOT 构建：
+运行 `weylc` 对自旋电子学模型执行静态类型检查、ED 裁判交叉验证，以及（Draft 状态的 LLVM AOT 路径下的）MLIR 构建。其中 `check` 目前可用；下面的 `build` 调用是**规划中的**命令行接口（如 [Cranelift JIT、LLVM AOT 与 FFI](./llvm-cranelift) 所述，当前 CLI 尚无 `weylc build` 子命令）：
 
 ```bash
 $ weylc check spintronics_psh_dmi.weyl
@@ -266,7 +266,7 @@ $ weylc check spintronics_psh_dmi.weyl
   [ok] H_int (HP)     : bosonic expansion tagged Trunc(O(1/S²)) (Dickson basis: {S⁻²})
   [ok] σˢ_xy          : allowed under 𝒯, uncertainty < 10⁻⁴ @ Epi{BZ-Grid(256×256)}
 
-$ weylc build spintronics_llgs.weyl --target mlir-llvm --verify-ed L=4x4
+$ weylc build spintronics_llgs.weyl --target mlir-llvm --verify-ed L=4x4   # 规划中的 CLI，尚未实现
   [ok] ED referee     : max |Δω_magnon| = 2.41e-5 (consistent with Trunc(O(1/S²)))
   [ok] AOT kernel     : emitted target/llgs_rhs_kernel.so (AVX-512 vectorized)
 ```

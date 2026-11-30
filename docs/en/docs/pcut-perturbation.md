@@ -224,7 +224,7 @@ When an oracle check fails (for instance, during mutation testing or if a cluste
 
 ```json
 {
-  "schema": "weyl.telemetry/v1",
+  "schema": "weyl.telemetry",
   "node": "cluster.eval",
   "status": "oracle_failed",
   "ir": { "layer": "KIR", "terms_peak": 48211033, "clusters": 13 },

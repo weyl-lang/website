@@ -7,10 +7,10 @@ const { locale, pick, withBaseLocale } = useLocale()
 
 const principles = [
   {
-    title: { zh: '编译期物理检查', en: 'Compile-time physics checks' },
+    title: { zh: '类型即表示', en: 'Types are representations' },
     desc: {
-      zh: '谱不等间距、边界凝聚不自洽、厄米性破坏，在 weylc check 阶段直接报错。',
-      en: 'Non-equidistant spectra, inconsistent boundary condensations, and broken Hermiticity fail in weylc check.',
+      zh: '声明对称群在模式上的作用后，不变性被精确判定，破坏对称的项按不可约表示报告；有效哈密顿量写成不变基上的约化系数。',
+      en: 'Declare how the symmetry group acts on modes: invariance is decided exactly, symmetry-breaking terms are reported by irrep, and H_eff is given as reduced coefficients on the invariant basis.',
     },
   },
   {
@@ -48,10 +48,10 @@ const principles = [
             style="color: var(--text-primary);"
           >
             <template v-if="locale === 'zh'">
-              面向理论物理的编程语言。
+              面向理论物理的领域特定语言。
             </template>
             <template v-else>
-              A programming language for <em class="font-normal">theoretical physics</em>.
+              A domain-specific language for <em class="font-normal">theoretical physics</em>.
             </template>
           </h1>
 
@@ -61,8 +61,8 @@ const principles = [
           >
             {{
               pick({
-                zh: '用论文里的记号写格点模型、对称性与微扰展开，算错物理或漏掉余项时在编译期报错。',
-                en: 'Write lattice models, symmetries, and perturbation series in paper notation, with physics and remainder checks at compile time.',
+                zh: '类型即表示：算符的类型是它在对称群下的表示内容。用论文里的记号写格点模型、对称性与微扰展开，破坏对称、算错物理或漏掉余项时在编译期报错。',
+                en: 'Types are representations: an operator\'s type is its content under the symmetry group. Write lattice models, symmetries, and perturbation series in paper notation; broken symmetry, wrong physics, and missing remainders fail at compile time.',
               })
             }}
           </p>

@@ -167,7 +167,7 @@ The exported `ed_model.json` records the reduced active-qubit Hamiltonian terms,
 
 ```json
 {
-  "schema": "weyl.ed_model/v1",
+  "schema": "weyl.ed-model",
   "geometry": { "L": 8, "W": 2, "total_qubits": 48, "active_qubits": 16 },
   "fixed_stabilizers": 32,
   "e_bulk": -40.0,

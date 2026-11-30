@@ -1,5 +1,5 @@
 ---
-title: 双精度 Lanczos ED 与残差协议
+title: 双双精度 Lanczos ED 与残差协议
 description: 深入解析 weyl-oracle 如何独立构造稳定子约化、对称扇区无矩阵 MatVec、106 位 double-double Lanczos 迭代、Ritz 残差界与射线扫描对数残差斜率验证协议。
 group: 符号计算与数值算法
 subgroup: 数值算法
@@ -45,7 +45,7 @@ pub struct SectorReport {
 
 在动量块内，`BlockHamiltonian<R>` 不显式构造稀疏矩阵，而是以位压缩方式流式计算 $w = H v$：对角项（所有 $\tilde{Z}$ 字）在每个基矢上累加实数能量，非对角项（$\tilde{X}$ 字）通过位异或（`ket ^ flip_mask`）直接定位目标态索引并查表读取相位与轨道归一化系数。
 
-为满足设计原则 4（结果与线程数无关），所有并行归约与向量内积都按固定分块尺寸 `CHUNK = 1 << 14`（16384 个元素）切分，并按块索引顺序确定性聚合：无论宿主机使用 1 线程还是 64 线程，浮点加法的结合树完全一致，结果逐位相同。
+为使结果与线程数无关，所有并行归约与向量内积都按固定分块尺寸 `CHUNK = 1 << 14`（16384 个元素）切分，并按块索引顺序确定性聚合：无论宿主机使用 1 线程还是 64 线程，浮点加法的结合树完全一致，结果逐位相同。
 
 在粗糙–光滑柱面上，基态能量密度与单粒子色散必须**严格跨 Wilson 环扇区**定义：
 
@@ -162,10 +162,10 @@ compare gap_series against ed(
 )
 ```
 
-执行验证或导出独立外部求解器对照时，`weylc` 输出结构化残差诊断：
+执行 `weylc run` 会运行完整流水线（包括对每个 `compare` 断言的 ED 裁判判定），并输出结构化残差诊断；需要导出独立外部求解器对照时可另行调用 `weylc export-ed`：
 
 ```bash
-$ weylc run examples/toric_boundary.weyl --verify-ed
+$ weylc run examples/toric_boundary.weyl
 [oracle.ed] L=12 W=2 | n_eff=24 | sectors: vac(k=0, W=+1, dim=352), exc(k=pi, W=-1, dim=348)
 [oracle.ed] ray=(1, 1/2, 0) | precision=double-double (eps=4.93e-32)
   t=0.01000  |exact - series|=1.428e-26  err_bound=3.11e-30  snr=4.59e+03  [used]
@@ -175,4 +175,4 @@ $ weylc run examples/toric_boundary.weyl --verify-ed
 [oracle.ed] fitted_slope = 13.04 (expected = 13.0, tol = 0.3) -> PASS
 ```
 
-当需要用外部现成求解器（如 NumPy/SciPy、QuSpin 或 XDiag）对约化后的有效模型做第二实现交叉复核时，可调用 `weylc export-ed` 导出 `weyl.ed-model/v1` JSON 与独立的 `solve_ed.py` 脚本。
+当需要用外部现成求解器（如 NumPy/SciPy、QuSpin 或 XDiag）对约化后的有效模型做第二实现交叉复核时，可调用 `weylc export-ed` 导出 `weyl.ed-model` JSON 与独立的 `solve_ed.py` 脚本。

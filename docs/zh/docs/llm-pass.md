@@ -6,7 +6,7 @@ subgroup: AI 调度
 order: 21
 ---
 
-在高阶微扰展开、团簇分片、自举算符基选择与 IBP 主元排序中，搜索空间与调度策略往往高度依赖物理直觉。Weyl 允许接入大语言模型（LLM）辅助这些复杂决策，但按设计原则 1 处理：LLM 只是一个不可信的策略提案 Pass，不能直接写入代数内核。
+在高阶微扰展开、团簇分片、自举算符基选择与 IBP 主元排序中，搜索空间与调度策略往往高度依赖物理直觉。Weyl 允许接入大语言模型（LLM）辅助这些复杂决策，但 LLM 只是一个不可信的策略提案 Pass，不能直接写入代数内核。
 
 哪怕把 LLM 替换成一个纯随机调度器，Weyl 最终发布的计算结果要么与精确解**逐位一致**，要么被可信内核或独立裁判明确拒绝——LLM 永远无法伪造哪怕一个有理数系数。
 
@@ -32,7 +32,7 @@ LLM 提交的候选重写不会以“待验证”的状态进入推导。可信�
 
 ## 提案-验证闭环与动作 Schema
 
-LLM 与编译器之间的每一次交互都遵循严格的**提案–验证闭环**。首先，LLM 通过 `weyl.graph.inspect`、`weyl.ir.stats` 与 `weyl.budget.status` 观测当前编译图状态与资源余量，据此构造符合 `weyl.action/v1` 规范的动作信封（`schedule.submit` 或 `rewrite.propose`）。收到提案后，`weyl-mcp` 先执行静态校验与预算扣减：拒绝任何未知字段（`#[serde(deny_unknown_fields)]`），校验 `Pass::Params` 的 JSON Schema，并核对 `SessionBudget`（CPU 时、墙钟时间、内存、磁盘与动作次数上限）。
+LLM 与编译器之间的每一次交互都遵循严格的**提案–验证闭环**。首先，LLM 通过 `weyl.graph.inspect`、`weyl.ir.stats` 与 `weyl.budget.status` 观测当前编译图状态与资源余量，据此构造符合 `weyl.action` 规范的动作信封（`schedule.submit` 或 `rewrite.propose`）。收到提案后，`weyl-mcp` 先执行静态校验与预算扣减：拒绝任何未知字段（`#[serde(deny_unknown_fields)]`），校验 `Pass::Params` 的 JSON Schema，并核对 `SessionBudget`（CPU 时、墙钟时间、内存、磁盘与动作次数上限）。
 
 校验通过的动作随即交由内核或裁判验证。若动作为 `rewrite.propose`，它只能作用于 SIR 模板层，必须由可信内核检查 E-Graph 精确等价证明，或验证局域模板之差在正规形下精确为零——ED 等数值一致性绝不能放行符号重写，未通过的提案会被干净丢弃，不污染任何状态。若动作为 `schedule.submit`，则由 Pass Manager 执行调度计划并触发相应的自由费米子、ED 或 Lean 4 裁判。
 
@@ -49,7 +49,7 @@ pub struct SessionBudget {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ActionEnvelope {
-    pub schema: String,          // 必须为 "weyl.action/v1"
+    pub schema: String,          // 必须为 "weyl.action"
     pub kind: ActionKind,        // schedule.submit | rewrite.propose
     pub graph: String,           // 目标 DeriveGraph 标识与哈希
     pub plan: Vec<PlannedStep>,  // Pass 节点与参数列表
@@ -58,11 +58,11 @@ pub struct ActionEnvelope {
 }
 ```
 
-### 典型 `weyl.action/v1` 调度提案
+### 典型 `weyl.action` 调度提案
 
 ```json
 {
-  "schema": "weyl.action/v1",
+  "schema": "weyl.action",
   "kind": "schedule.submit",
   "graph": "toric_boundary@a1b2c3",
   "plan": [
@@ -81,7 +81,7 @@ pub struct ActionEnvelope {
 
 ```json
 {
-  "schema": "weyl.action/v1",
+  "schema": "weyl.action",
   "kind": "rewrite.propose",
   "graph": "toric_boundary@a1b2c3",
   "plan": [],
@@ -92,13 +92,13 @@ pub struct ActionEnvelope {
 
 检查通过，重写被采纳；检查失败，提案被拒绝，原有模板不变。被拒绝的提案仍算作一次已执行的动作，写入日志并计入次数。
 
-## 确定性遥测与结构化反馈（`weyl.telemetry/v1`）
+## 确定性遥测与结构化反馈（`weyl.telemetry`）
 
-当调度或验证失败时，编译器向 LLM 返回结构化的 `weyl.telemetry/v1` 诊断记录。其中的 `hints` 字段完全由编译器内部的**确定性规则**生成（例如记录某阶首次出现的团簇长度、首次启用的 $T_n$ 通道或内存溢写阈值），不依赖任何外部大模型生成：
+当调度或验证失败时，编译器向 LLM 返回结构化的 `weyl.telemetry` 诊断记录。其中的 `hints` 字段完全由编译器内部的**确定性规则**生成（例如记录某阶首次出现的团簇长度、首次启用的 $T_n$ 通道或内存溢写阈值），不依赖任何外部大模型生成：
 
 ```json
 {
-  "schema": "weyl.telemetry/v1",
+  "schema": "weyl.telemetry",
   "run_id": "r-000173",
   "node": "cluster.eval",
   "status": "oracle_failed",
@@ -122,7 +122,7 @@ pub struct ActionEnvelope {
 
 ## 哈希链日志与字节级离线重放（`weylc replay`）
 
-科学计算必须完全可复现，不能因为 LLM 的温度采样、权重更新或云端 API 下线而无法重现历史结果。`weyl-mcp/src/replay.rs` 为每个 MCP 会话维护一份追加写（append-only）的 JSONL 重放日志（`weyl.replay/v1`）。日志首行为 `ReplayHeader`，完整记录源程序全文、`source_sha256` 与 `SessionBudget`；此后每条被接受的动作追加一条链式 `ReplayEntry`，包含序号 `seq`、仅作审计而不参与计算的时间戳 `unix_ms`、动作内容、候选 SIR，以及串联前序状态的哈希链：
+科学计算必须完全可复现，不能因为 LLM 的温度采样、权重更新或云端 API 下线而无法重现历史结果。`weyl-mcp/src/replay.rs` 为每个 MCP 会话维护一份追加写（append-only）的 JSONL 重放日志（`weyl.replay`）。日志首行为 `ReplayHeader`，完整记录源程序全文、`source_sha256` 与 `SessionBudget`；此后每条被接受的动作追加一条链式 `ReplayEntry`，包含序号 `seq`、仅作审计而不参与计算的时间戳 `unix_ms`、动作内容、候选 SIR，以及串联前序状态的哈希链：
 
 $$\text{input\_sha256}_k = \operatorname{SHA256}\!\left(\text{source\_sha256} \,\|\, \text{result\_sha256}_{k-1} \,\|\, \text{action}_k\right)$$
 
@@ -171,9 +171,9 @@ $ weylc replay run.jsonl
 Weyl 永不把 LLM 作为运行前提。`weylc` 内置了确定性启发式调度器（按阶数逐一推进、失败即停），能够独立跑完整个 Stage A，并在 CI 中与随机调度、LLM 调度共同参与三方一致性评测：三者允许在墙钟时间与尝试次数上不同，但最终发布结果必须字节完全一致。
 :::
 
-### 三种调度器的对比与原则 1 回归测试
+### 三种调度器的对比与回归测试
 
-Weyl 在夜间验证管线中对同一物理任务运行三种调度器，并比对结果哈希，作为设计原则 1 的回归测试：
+Weyl 在夜间验证管线中对同一物理任务运行三种调度器，并比对结果哈希，作为“LLM 不影响结果”的回归测试：
 
 | 调度策略 | 决策来源 | 允许差异维度 | 强制不变式 |
 | --- | --- | --- | --- |

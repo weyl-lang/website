@@ -1,12 +1,12 @@
 ---
 title: Surface Syntax & Physics DSL
-description: Weyl surface syntax v2, the "types as physical rules" framework, 12 top-level declarations, Unicode/ASCII notation, and type-directed elaboration into HIR and λ_Weyl.
+description: Weyl surface syntax, the "types as physical rules" framework, 12 top-level declarations, Unicode/ASCII notation, and type-directed elaboration into HIR and λ_Weyl.
 group: Getting Started & Language
 subgroup: Surface Syntax
 order: 2
 ---
 
-Weyl's surface syntax v2 follows a single guiding principle: **source code should read like the "Model" section of a theoretical physics paper**. There are no `fn` keywords, `::` paths, angle-bracket generics, or mutable loops. Sums, adjoints, commutators, bra-ket matrix elements, and topological-order combinators use standard physics notation, while the type system compiles every exact physical law into a static check.
+Weyl's surface syntax follows a single guiding principle: **source code should read like the "Model" section of a theoretical physics paper**. There are no `fn` keywords, `::` paths, angle-bracket generics, or mutable loops. Sums, adjoints, commutators, bra-ket matrix elements, and topological-order combinators use standard physics notation, while the type system compiles every exact physical law into a static check.
 
 ## Top-Level Declarations
 

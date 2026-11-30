@@ -29,7 +29,7 @@ interface DocMeta {
 }
 
 function parseDocFrontmatter(raw: string, slug: string): DocMeta {
-  const meta: DocMeta = { slug, title: slug, group: 'Docs', order: 99, draft: false }
+  const meta: DocMeta = { slug, title: slug, group: 'Documents', order: 99, draft: false }
   const match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---/)
   if (!match) return meta
   for (const line of match[1].split(/\r?\n/)) {
@@ -115,7 +115,7 @@ export default defineConfig({
     const title = pageData.title ? `${pageData.title} | Weyl` : 'Weyl'
     const description =
       pageData.description ||
-      'Weyl is a declarative language and deterministic Rust compiler toolchain for theoretical condensed-matter physics derivations.'
+      'Weyl is a declarative domain-specific language (DSL) and deterministic Rust compiler toolchain for theoretical condensed-matter physics derivations.'
 
     head.push(['link', { rel: 'canonical', href: canonicalUrl }])
     head.push(['meta', { property: 'og:url', content: canonicalUrl }])
@@ -133,13 +133,13 @@ export default defineConfig({
       link: '/en/',
       title: 'Weyl',
       description:
-        'A declarative language and Rust compiler for derivations in theoretical condensed-matter physics. Values carry error tags, and results are checked by independent numerical or analytical oracles.',
+        'A declarative domain-specific language (DSL) and Rust compiler for derivations in theoretical condensed-matter physics. Values carry error tags, and results are checked by independent numerical or analytical oracles.',
       themeConfig: {
         nav: [
           { text: 'Overview', link: '/en/' },
           { text: 'Download', link: '/en/download' },
           { text: 'Examples', link: '/en/examples' },
-          { text: 'Docs', link: '/en/docs/getting-started', activeMatch: '^/en/docs/' },
+          { text: 'Documents', link: '/en/docs/getting-started', activeMatch: '^/en/docs/' },
         ],
         sidebar: {
           '/en/docs/': enSidebar,

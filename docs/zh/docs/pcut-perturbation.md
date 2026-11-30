@@ -224,7 +224,7 @@ compare H_eff through total order 10 with exact diagonalization on L = 12, W = 2
 
 ```json
 {
-  "schema": "weyl.telemetry/v1",
+  "schema": "weyl.telemetry",
   "node": "cluster.eval",
   "status": "oracle_failed",
   "ir": { "layer": "KIR", "terms_peak": 48211033, "clusters": 13 },

@@ -6,7 +6,7 @@ subgroup: AI Scheduling
 order: 21
 ---
 
-High-order perturbation theory, cluster sharding, bootstrap operator-basis selection, and IBP pivot ordering involve vast combinatorial search spaces where physical intuition pays off. Weyl lets an LLM guide these decisions while enforcing an uncompromising safety invariant (Invariant 1): **the LLM is strictly an untrusted superoptimization and tactic-suggestion pass with zero direct write access to the algebraic kernel**.
+High-order perturbation theory, cluster sharding, bootstrap operator-basis selection, and IBP pivot ordering involve vast combinatorial search spaces where physical intuition pays off. Weyl lets an LLM guide these decisions under one safety invariant: **the LLM is strictly an untrusted superoptimization and tactic-suggestion pass with zero direct write access to the algebraic kernel**.
 
 Replacing the LLM with a purely random scheduler yields either **bit-identical** published output or an explicit oracle rejection—an LLM can never forge or alter a single rational coefficient.
 
@@ -32,7 +32,7 @@ In Phase 1, the LLM may tune expansion-order pacing, cluster enumeration order a
 
 ## Proposal–Verification Loop & Action Schema
 
-Every LLM interaction executes inside a closed **proposal–verification loop**. First, the LLM observes the current state by querying `weyl.graph.inspect`, `weyl.ir.stats`, and `weyl.budget.status`, and then proposes an action by submitting a `weyl.action/v1` envelope (`schedule.submit` or `rewrite.propose`). Before anything runs, `weyl-mcp` enforces a strict schema and budget gate, rejecting unknown fields via `#[serde(deny_unknown_fields)]`, validating `Pass::Params` against its JSON Schema, and checking `SessionBudget` caps.
+Every LLM interaction executes inside a closed **proposal–verification loop**. First, the LLM observes the current state by querying `weyl.graph.inspect`, `weyl.ir.stats`, and `weyl.budget.status`, and then proposes an action by submitting a `weyl.action` envelope (`schedule.submit` or `rewrite.propose`). Before anything runs, `weyl-mcp` enforces a strict schema and budget gate, rejecting unknown fields via `#[serde(deny_unknown_fields)]`, validating `Pass::Params` against its JSON Schema, and checking `SessionBudget` caps.
 
 Validated actions then undergo kernel or oracle verification depending on their kind. A `rewrite.propose` action is scoped strictly to SIR templates and is accepted only if the trusted kernel checks an exact E-Graph proof or verifies that the template difference reduces to exact zero in canonical normal form (numerical ED agreement never authorizes a symbolic rewrite); rejected proposals are discarded cleanly with zero side effects. A `schedule.submit` action is handed to the Pass Manager, which executes the plan and runs the bound oracle (free-fermion, ED, or Lean 4).
 
@@ -49,7 +49,7 @@ pub struct SessionBudget {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ActionEnvelope {
-    pub schema: String,          // Must be "weyl.action/v1"
+    pub schema: String,          // Must be "weyl.action"
     pub kind: ActionKind,        // schedule.submit | rewrite.propose
     pub graph: String,           // Target DeriveGraph id and hash
     pub plan: Vec<PlannedStep>,  // Scheduled pass nodes and parameters
@@ -58,11 +58,11 @@ pub struct ActionEnvelope {
 }
 ```
 
-### Example `weyl.action/v1` Schedule Proposal
+### Example `weyl.action` Schedule Proposal
 
 ```json
 {
-  "schema": "weyl.action/v1",
+  "schema": "weyl.action",
   "kind": "schedule.submit",
   "graph": "toric_boundary@a1b2c3",
   "plan": [
@@ -81,7 +81,7 @@ When the LLM suggests simplifying SIR templates via a local unitary transformati
 
 ```json
 {
-  "schema": "weyl.action/v1",
+  "schema": "weyl.action",
   "kind": "rewrite.propose",
   "graph": "toric_boundary@a1b2c3",
   "plan": [],
@@ -92,13 +92,13 @@ When the LLM suggests simplifying SIR templates via a local unitary transformati
 
 If the check passes, the rewrite is adopted; if it fails, the proposal is rejected and the templates are unchanged. A rejected proposal still counts as an executed action: it is logged and counted against the quota.
 
-## Deterministic Telemetry & Diagnostics (`weyl.telemetry/v1`)
+## Deterministic Telemetry & Diagnostics (`weyl.telemetry`)
 
-Whenever a pass or oracle fails, the compiler emits a structured `weyl.telemetry/v1` record. All `hints` are generated strictly by **deterministic compiler rules** (e.g. first appearance of a cluster length, first activation of a $T_n$ channel, or memory spill thresholds)—never by an LLM:
+Whenever a pass or oracle fails, the compiler emits a structured `weyl.telemetry` record. All `hints` are generated strictly by **deterministic compiler rules** (e.g. first appearance of a cluster length, first activation of a $T_n$ channel, or memory spill thresholds)—never by an LLM:
 
 ```json
 {
-  "schema": "weyl.telemetry/v1",
+  "schema": "weyl.telemetry",
   "run_id": "r-000173",
   "node": "cluster.eval",
   "status": "oracle_failed",
@@ -122,7 +122,7 @@ Whenever a pass or oracle fails, the compiler emits a structured `weyl.telemetry
 
 ## Hash-Chained Logs & Bit-Exact Replay (`weylc replay`)
 
-Scientific derivations must remain reproducible even after LLM model weights change or hosted APIs disappear. To guarantee this, `weyl-mcp/src/replay.rs` writes an append-only JSONL replay log (`weyl.replay/v1`) for every MCP session. The first line is a `ReplayHeader` embedding the full source text, `source_sha256`, and `SessionBudget`. Each accepted action appends a chained `ReplayEntry` recording its sequence number `seq`, an audit timestamp `unix_ms` (never an input to computation), the action envelope, any optional SIR candidate, and an input digest chaining all prior state:
+Scientific derivations must remain reproducible even after LLM model weights change or hosted APIs disappear. To guarantee this, `weyl-mcp/src/replay.rs` writes an append-only JSONL replay log (`weyl.replay`) for every MCP session. The first line is a `ReplayHeader` embedding the full source text, `source_sha256`, and `SessionBudget`. Each accepted action appends a chained `ReplayEntry` recording its sequence number `seq`, an audit timestamp `unix_ms` (never an input to computation), the action envelope, any optional SIR candidate, and an input digest chaining all prior state:
 
 $$\text{input\_sha256}_k = \operatorname{SHA256}\!\left(\text{source\_sha256} \,\|\, \text{result\_sha256}_{k-1} \,\|\, \text{action}_k\right)$$
 
@@ -171,9 +171,9 @@ $ weylc replay run.jsonl
 Weyl never requires an LLM to run. `weylc` ships a deterministic built-in heuristic scheduler (advancing order by order and halting on failure) that completes Stage A standalone. In CI, heuristic, random, and LLM schedulers are benchmarked side by side: wall time and retry counts may vary, but published outputs must match bit for bit.
 :::
 
-### Three-Way Scheduler Benchmarks & Invariant 1 Regression
+### Three-Way Scheduler Benchmarks & Regression
 
-Nightly CI runs the same derivation under three distinct schedulers and treats digest equality as a hard regression test for Invariant 1:
+Nightly CI runs the same derivation under three distinct schedulers and treats digest equality as a hard regression test that the LLM never changes results:
 
 | Scheduler Mode | Decision Source | Permitted Variations | Mandatory Invariant |
 | --- | --- | --- | --- |

@@ -76,15 +76,15 @@ Only tables passing exact verification are admitted into the `Exact` type-checki
 
 For Phase 2 polynomial system solving (`solve for ... such that ...`), Weyl passes linearly reduced modular ideals out-of-process to `msolve` to compute monic reduced Gröbner bases over $\mathbb{F}_p$, lifts back to $\mathbb{Q}(\zeta_n)$ via Vandermonde interpolation and CRT, and verifies two-way ideal containment plus zero S-polynomial reduction inside `weyl-num`. Similarly, `weyl-lean` translates Weyl theorem goals into Lean 4 source files checked by an external `lean` process.
 
-## Numerical Interop: Python, Julia & `weyl.ed-model/v1`
+## Numerical Interop: Python, Julia & `weyl.ed-model`
 
 ### 1. Exporting Reduced ED Models (`weylc export-ed`)
 
-As implemented in `weyl-oracle/src/export.rs`, stabilizer reduction is Weyl's unique contribution, leaving behind a standard sparse eigenproblem. `weylc export-ed` serializes that reduced problem using the `weyl.ed-model/v1` schema alongside a standalone NumPy/SciPy runner (`solve_ed.py`) ready for cross-checks in QuSpin, XDiag, or HΦ:
+As implemented in `weyl-oracle/src/export.rs`, stabilizer reduction is Weyl's unique contribution, leaving behind a standard sparse eigenproblem. `weylc export-ed` serializes that reduced problem using the `weyl.ed-model` schema alongside a standalone NumPy/SciPy runner (`solve_ed.py`) ready for cross-checks in QuSpin, XDiag, or HΦ:
 
 ```json
 {
-  "schema": "weyl.ed-model/v1",
+  "schema": "weyl.ed-model",
   "n_eff": 24,
   "constant": "-48/1",
   "z_terms": [

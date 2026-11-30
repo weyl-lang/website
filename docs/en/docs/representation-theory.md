@@ -1,12 +1,12 @@
 ---
 title: Representation Theory & D(G)
-description: Symbolically compute finite group algebras ℂ[G], character tables, Clebsch–Gordan decompositions, Kitaev Quantum Doubles D(G), ribbon operators, and Ribbon(G) boundary algebras with static irrep checks in Weyl.
+description: Symbolically compute finite group algebras ℂ[G], character tables, Clebsch–Gordan multiplicities, symmetry groups acting on operators, Kitaev Quantum Doubles D(G), ribbon operators, and Ribbon(G) boundary algebras in Weyl.
 group: Mathematical Physics
 subgroup: Groups & Representations
 order: 11
 ---
 
-Finite-group representation theory and Kitaev's Quantum Double $D(G)$ form the algebraic backbone of non-abelian topological order and discrete gauge theories. Weyl treats finite groups, irreducible representations, centralizers, and `Ribbon(G)` algebras as first-class symbolic objects in `weyl-topo` and `weyl-types`—computing character tables, fusion rules, projectors, and gapped-boundary classifications over exact cyclotomic fields $\mathbb{Q}(\zeta_n)$ without ever materializing exponentially large dense matrices.
+Finite-group representation theory and Kitaev's Quantum Double $D(G)$ form the algebraic backbone of non-abelian topological order and discrete gauge theories. Weyl treats finite groups, irreducible representations, centralizers, and `Ribbon(G)` algebras as first-class symbolic objects in `weyl-topo`, `weyl-rep` and `weyl-types`—computing character tables, fusion rules, projectors, and gapped-boundary classifications over exact cyclotomic fields $\mathbb{Q}(\zeta_n)$ without ever materializing exponentially large dense matrices.
 
 ## Finite Group Algebras, Characters, and Clebsch–Gordan Decomposition
 
@@ -18,19 +18,17 @@ By the Artin–Wedderburn theorem, $\mathbb{C}[G] \cong \bigoplus_{\pi \in \math
 
 $$\frac{1}{|G|} \sum_{g \in G} \chi_\pi(g)^* \chi_\sigma(g) = \delta_{\pi,\sigma}, \qquad N_{\pi\sigma}^\tau = \frac{1}{|G|} \sum_{g \in G} \chi_\pi(g)\chi_\sigma(g)\chi_\tau(g)^*.$$
 
-Here $N_{\pi\sigma}^\tau \in \mathbb{Z}_{\ge 0}$ are the **Clebsch–Gordan (fusion) multiplicities** in $V_\pi \otimes V_\sigma \cong \bigoplus_\tau N_{\pi\sigma}^\tau V_\tau$. To classify reality and time-reversal properties of irreps, `weyl-topo` also computes the **Frobenius–Schur indicator**:
+Here $N_{\pi\sigma}^\tau \in \mathbb{Z}_{\ge 0}$ are the **Clebsch–Gordan (fusion) multiplicities** in $V_\pi \otimes V_\sigma \cong \bigoplus_\tau N_{\pi\sigma}^\tau V_\tau$.
 
-$$\nu_2(\pi) = \frac{1}{|G|} \sum_{g \in G} \chi_\pi(g^2) \in \begin{cases} +1 & \text{real (orthogonal)} \\ -1 & \text{pseudoreal (symplectic / quaternionic)} \\ 0 & \text{complex (}\pi \not\cong \pi^*\text{)} \end{cases}$$
+For the smallest non-abelian group $S_3 = \langle r, s \mid r^3 = s^2 = 1,\, srs = r^{-1}\rangle$, the exact character table over $\mathbb{Q}$ is:
 
-For the smallest non-abelian group $S_3 = \langle r, s \mid r^3 = s^2 = 1,\, srs = r^{-1}\rangle$, all three irreps are real ($\nu_2 = +1$) and the exact character table over $\mathbb{Q}$ is:
+| Irrep $\pi$ | $d_\pi$ | $[e]$ (size 1) | $[r] = \{r, r^2\}$ (size 2) | $[s] = \{s, sr, sr^2\}$ (size 3) |
+| :--- | :---: | :---: | :---: | :---: |
+| $\mathbf{1}$ (trivial) | $1$ | $1$ | $1$ | $1$ |
+| $\mathbf{1}_-$ (sign) | $1$ | $1$ | $1$ | $-1$ |
+| $\mathbf{2}$ (standard) | $2$ | $2$ | $-1$ | $0$ |
 
-| Irrep $\pi$ | $d_\pi$ | $[e]$ (size 1) | $[r] = \{r, r^2\}$ (size 2) | $[s] = \{s, sr, sr^2\}$ (size 3) | $\nu_2(\pi)$ |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| $\mathbf{1}$ (trivial) | $1$ | $1$ | $1$ | $1$ | $+1$ |
-| $\mathbf{1}_-$ (sign) | $1$ | $1$ | $1$ | $-1$ | $+1$ |
-| $\mathbf{2}$ (standard) | $2$ | $2$ | $-1$ | $0$ | $+1$ |
-
-For the dihedral group $D_4$ ($|D_4| = 8$), `weyl-topo` similarly derives its 5 conjugacy classes, four 1D irreps ($\mathbf{1}, \mathbf{1}_a, \mathbf{1}_b, \mathbf{1}_{ab}$), and one 2D irrep $\mathbf{2}$ satisfying $1^2 + 1^2 + 1^2 + 1^2 + 2^2 = 8$, along with exact Clebsch–Gordan tensors over $\mathbb{Q}$.
+For the dihedral group $D_4$ ($|D_4| = 8$), `weyl-topo` similarly derives its 5 conjugacy classes, four 1D irreps ($\mathbf{1}, \mathbf{1}_a, \mathbf{1}_b, \mathbf{1}_{ab}$), and one 2D irrep $\mathbf{2}$ satisfying $1^2 + 1^2 + 1^2 + 1^2 + 2^2 = 8$, and builds explicit irrep matrices by Dixon's method (`MatrixIrrep`). Fusion multiplicities $N_{\pi\sigma}^\tau$ come from the characters; explicit Clebsch–Gordan tensors are not computed.
 
 ## Kitaev's Quantum Double $D(G)$ and Centralizers in `weyl-topo`
 
@@ -163,13 +161,61 @@ theorem modular_relations:
 
 `ssb_boundary` and `twisted_boundary` (every abelian subgroup $H$ and every 2-cocycle $\mu$ on it) are proved by Lean's kernel for all finite groups; `modular_relations_everywhere` and `boundary_is_the_vacuum` are deliberate false statements that stage 1 refutes.
 
-## Static Irrep-Compatibility Checking in `weyl-types`
+## Symmetry Actions and Representation Types
 
-Every operator in `weyl-types` carries `Op<Space, Charge, Herm, Grade, Support>`, where `Charge` accepts `Rep(G)` index kinds for arbitrary finite groups $G$. When multiplying or taking matrix elements of operators transforming in irreps $\pi_1, \pi_2, \pi_3$, the type checker applies **Schur's lemma** statically:
+An operator's type is its representation content under the declared symmetry group. For that the group has to act on something, so a symmetry is declared together with the images of the modes under each generator:
 
-$$\langle \pi_1 | \mathcal{O}_{\pi_2} | \pi_3 \rangle \neq 0 \implies N_{\pi_2 \pi_3}^{\pi_1} \ge 1 \quad \Longleftrightarrow \quad \pi_1 \subset \pi_2 \otimes \pi_3.$$
+```weyl
+given  Λ : open chain of 2 sites
+given  c↑, c↓ : fermion on vertices(Λ)
+given  U : energy
+given  t : small parameter
+given  𝒢 : symmetry generated by P, S
+       with P : (c↑_i, c↓_i) ↦ (c↑_{3−i}, c↓_{3−i}),
+            S : (c↑_i, c↓_i) ↦ (c↓_i, − c↑_i)
 
-If an operator contraction or symmetry-protected perturbation violates selection rules (for example, coupling a $\mathbf{1}_-$ operator between two $\mathbf{1}$ states in $S_3$, where $N_{\mathbf{1}_-,\mathbf{1}}^{\mathbf{1}} = 0$), `weyl-types` immediately proves the matrix element vanishes identically without entering KIR or allocating a single term stream—catching symmetry bugs and pruning forbidden perturbation channels at compile time.
+define H ≔ U Σ_i c↑†_i c↑_i c↓†_i c↓_i − t Σ_i (c↑†_i c↑_{i+1} + c↓†_i c↓_{i+1} + h.c.)
+claim  H : invariant under 𝒢
+expand H_eff ≔ SW of H around H₀ to O(t⁵)
+```
+
+Each generator maps a tuple of modes at site `i` to a tuple of linear combinations at an affine site (`3−i`, `i+1`, …); `antiunitary` before the mapping makes a generator antilinear. `weyl-rep` checks that every image preserves the anticommutation relations, closes the generators into a finite group (at most 512 elements; here $\mathbb{Z}_2 \times \mathbb{Z}_4$ of order 8, with $S^2$ the fermion parity) and computes its character table.
+
+**Invariance is decided exactly.** `claim H : invariant under 𝒢` applies every generator to $H$ on the finite cluster and compares normal forms. When the check fails, the error names the generator, the breaking part and the irreps it transforms in. Adding a Zeeman term $h \sum_i (n_{i\uparrow} - n_{i\downarrow})$ gives:
+
+```text
+error[E0520]: the operator is not invariant under `𝒢` (the part multiplying h): `S` moves it
+   |
+19 | claim  H : invariant under 𝒢
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ symmetry-breaking part: c↑†_1 c↑_1 − c↓†_1 c↓_1 + c↑†_2 c↑_2 − c↓†_2 c↓_2
+   = help: the breaking part transforms as … in χ(P)=1, χ(S)=-1; only the trivial component can appear
+```
+
+**Effective Hamiltonians are written in the invariant basis.** After a Schrieffer–Wolff expansion, `weylc` Reynolds-projects the operators that occur onto the trivial isotypic component, builds a basis of invariant operators over $\mathbb{Q}(i)$, and reports $H_{\text{eff}}$ order by order as reduced coefficients. A result outside the invariant subspace is a kernel error, not a warning:
+
+```text
+$ weylc run examples/hubbard_dimer_sw.weyl
+  reduced by 𝒢 (order 8), 7 invariant operators:
+  expanded on orbit representatives of 𝒢 (largest operator stored: 8 terms)
+    O4 = c↑†_1 c↓†_1 c↑_1 c↓_1 + c↑†_2 c↓†_2 c↑_2 c↓_2
+    O5 = c↑†_1 c↓†_1 c↑_2 c↓_2 + c↑†_2 c↓†_2 c↑_1 c↓_1
+    O6 = c↑†_1 c↓†_2 c↑_1 c↓_2 + c↓†_1 c↑†_2 c↓_1 c↑_2
+    O7 = c↑†_1 c↓†_2 c↓_1 c↑_2 + c↓†_1 c↑†_2 c↑_1 c↓_2
+    …
+  t² · [−2 O4 − 2 O5 + 2 O6 − 2 O7]
+  t⁴ · [8 O4 + 8 O5 − 8 O6 + 8 O7]
+verdict [oracle.sw_spectrum]: Pass
+```
+
+The $t^2$ row is the superexchange $J = 4t^2/U$; the $t^4$ row is $-4$ times it.
+
+**Selection rules** use the same ring operations. For point groups a `RepTy` is a multiplicity vector over the irreps; $\langle f | O | i \rangle$ vanishes when $\rho_f^* \otimes \rho_O \otimes \rho_i$ has no trivial component:
+
+$$\langle \pi_1 | \mathcal{O}_{\pi_2} | \pi_3 \rangle \neq 0 \implies \mathbf{1} \subset \pi_1^* \otimes \pi_2 \otimes \pi_3.$$
+
+::: warning Current scope
+Group actions are supported on finite fermion clusters (the Schrieffer–Wolff pipeline). Before expanding, Weyl computes the character of the group on the ground space $P_0$ of $H_0$, which bounds the number of couplings: $\dim \mathrm{End}_G(P_0) = |G|^{-1}\sum_g |\chi(g)|^2$. SU(2) is declared as `given 𝒮 : spin rotations of (c↑, c↓)` and refines this count by spin multiplet. The spectrum oracle compares $\mathrm{Tr}\, g\,(\vec S^2)^m H^k$ with the same trace of $H_{\text{eff}}$, so levels in the wrong irrep or multiplet are rejected. When the group acts by signed permutations of modes, the Schrieffer–Wolff recursion stores only orbit representatives (seeds) and expands them only when the result is checked; at order 8 on a 4-site Hubbard ring (|G| = 32) this is about 10× faster than the full expansion. A perturbation need not be invariant: if $H_0$ is and each $V_j$ transforms by a one-dimensional representation $\chi_j$ (a staggered potential is odd under the site swap), the order $\prod_j V_j^{e_j}$ transforms by $\prod_j \chi_j^{e_j}$, the seeds carry that grading, and terms of the wrong character are never formed. On $P_0$ the operators of character $\psi$ number $|G|^{-1}\sum_g \psi(g)^* |\chi(g)|^2$. When that is zero, every order of character $\psi$ vanishes there; `examples/staggered_dimer_sw.weyl` reports this selection rule and checks it.
+:::
 
 ### Point-Group Irreps of Brillouin-Zone Functions
 
@@ -182,6 +228,8 @@ claim  J(k) = 0  on  k_x = ± k_y
 ```
 
 is decided by projecting the function onto every irrep with the character table; the functions that can be classified are sums and products of $\cos(\mathbf{n}\cdot\mathbf{k}a)$ and $\sin(\mathbf{n}\cdot\mathbf{k}a)$ with real coefficients. Writing `A₁g` instead reports `E0520` with the computed irrep, and replacing the body by `sin(k_x a) sin(k_y a)` makes the function `B₂g`, with nodes on the axes instead of the diagonals.
+
+Near a time-reversal-invariant momentum the relevant group is the little group $G_{\mathbf{k}}$. `claim J : B₁g at M of 4/mmm` computes $G_M$, names it in a standard setting, expands $J(\mathbf{k}_0 + \mathbf{q})$ and classifies it under $G_{\mathbf{k}}$. At $X = (\tfrac12, 0, 0)$ the little group is $mmm$ and $J$ is `Ag`; writing `B₁g at X` reports `` `J near X` transforms as Ag of mmm ``.
 
 ### Lagrangian Algebras and Cylinder GSD in `weyl-topo`
 
@@ -198,19 +246,21 @@ Inside `weyl-topo`, these checks are backed by exact algebraic structures over c
 
 ```rust
 pub struct QuantumDouble {
-    pub group: FiniteGroup,
-    pub anyons: Vec<DyonLabel>,           // ([g], pi in Irrep(Z_G(g)))
-    pub s_matrix: CyclotomicMatrix,       // exact entries in Q(zeta_exp(G))
-    pub t_diag: Vec<Cyclotomic>,          // theta_([g], pi) = chi_pi(g) / dim(pi)
+    pub group: FinGroup,
+    pub n: u32,                       // values live in Q(ζ_n), n = exp(G)
+    pub classes: Vec<Vec<u32>>,
+    pub centralizers: Vec<Centralizer>,
+    pub anyons: Vec<DoubleAnyon>,     // [C, R]: class, centralizer irrep, |C| · dim R
+    pub s: Vec<Vec<Cyclotomic>>,
+    pub t: Vec<Cyclotomic>,
+    // …
 }
 
 impl QuantumDouble {
-    pub fn lagrangian_algebras(&self) -> Vec<LagrangianAlgebra>;
-    pub fn cylinder_gsd(&self, left: &LagrangianAlgebra, right: &LagrangianAlgebra) -> usize {
-        left.mults.iter().zip(&right.mults).map(|(a, b)| a * b).sum()
-    }
+    pub fn lagrangian_algebras(&self) -> Result<Vec<LagrangianAlgebra>, String>;
+    pub fn cylinder_degeneracy(&self, k: &[u32], k_prime: &[u32]) -> u64;
 }
 ```
 
-Because `weyl-topo` computes `s_matrix` and `t_diag` directly from group characters and centralizers, every `claim ∂Λ condenses 𝒜(K)` and braiding consistency check is resolved at compile time with `Exact` provenance.
+Because `weyl-topo` computes `s` and `t` directly from group characters and centralizers, every `claim ∂Λ condenses 𝒜(K)` and braiding consistency check is resolved at compile time with `Exact` provenance.
 

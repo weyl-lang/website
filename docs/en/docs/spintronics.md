@@ -256,7 +256,7 @@ pub unsafe extern "C" fn llgs_rhs_kernel(
 }
 ```
 
-Running `weylc` performs static symmetry/type checking, ED referee validation, and MLIR AOT compilation:
+Running `weylc` performs static symmetry/type checking, ED referee validation, and—on the Draft LLVM AOT path—MLIR compilation. The `check` half works today; the `build` invocation below is the **planned** interface (as noted in [Cranelift JIT, LLVM AOT & FFI](./llvm-cranelift), there is no `weylc build` subcommand yet):
 
 ```bash
 $ weylc check spintronics_psh_dmi.weyl
@@ -266,7 +266,7 @@ $ weylc check spintronics_psh_dmi.weyl
   [ok] H_int (HP)     : bosonic expansion tagged Trunc(O(1/S²)) (Dickson basis: {S⁻²})
   [ok] σˢ_xy          : allowed under 𝒯, uncertainty < 10⁻⁴ @ Epi{BZ-Grid(256×256)}
 
-$ weylc build spintronics_llgs.weyl --target mlir-llvm --verify-ed L=4x4
+$ weylc build spintronics_llgs.weyl --target mlir-llvm --verify-ed L=4x4   # planned CLI, not yet implemented
   [ok] ED referee     : max |Δω_magnon| = 2.41e-5 (consistent with Trunc(O(1/S²)))
   [ok] AOT kernel     : emitted target/llgs_rhs_kernel.so (AVX-512 vectorized)
 ```

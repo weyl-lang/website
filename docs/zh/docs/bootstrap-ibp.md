@@ -11,7 +11,7 @@ status: draft
 
 ## 统一的代数约化架构
 
-两条工作流沿同一四层 IR（`HIR → SIR → KIR → TIR`）下沉，并共同遵循设计原则 1（LLM 不接触系数与代数结果）与原则 2（每个值携带静态误差标签 `Err = Trunc × EpiKind`）。在符号生成阶段（HIR 与 SIR），用户在 `.weyl` 中声明算符代数或传播子族及对称性约束，由 `weyl-canonical` 将算符乘积或位移关系规约至规范形式（Weyl 序玻色/费米字、迹字或位移单项式）。进入稀疏约化阶段（KIR）后，`weyl-cas` 借助 8 字节对齐扁平项流与 63 位素数域算术（`weyl-num::Fp`）处理千万级稀疏关系。最终在 TIR 后端，经验证的约束块分别通过 `TirKernel::SdpBlock`（导出为外部 SDPB 的输入文件）或 `TirKernel::IbpSystem`（有限域稀疏消元与有理重构）下沉，严格区分 `Exact` 与认知误差标签。
+两条工作流沿同一四层 IR（`HIR → SIR → KIR → TIR`）下沉，LLM 不接触系数与代数结果，每个值携带静态误差标签 `Err = Trunc × EpiKind`。在符号生成阶段（HIR 与 SIR），用户在 `.weyl` 中声明算符代数或传播子族及对称性约束，由 `weyl-canonical` 将算符乘积或位移关系规约至规范形式（Weyl 序玻色/费米字、迹字或位移单项式）。进入稀疏约化阶段（KIR）后，`weyl-cas` 借助 8 字节对齐扁平项流与 63 位素数域算术（`weyl-num::Fp`）处理千万级稀疏关系。最终在 TIR 后端，经验证的约束块分别通过 `TirKernel::SdpBlock`（导出为外部 SDPB 的输入文件）或 `TirKernel::IbpSystem`（有限域稀疏消元与有理重构）下沉，严格区分 `Exact` 与认知误差标签。
 
 ## 第一部分：量子力学与矩阵模型自举
 
@@ -120,7 +120,7 @@ solve  reduce I(1,1,1,1,1,1,1,−2,−1) to master_integrals
 
 ```json
 {
-  "schema": "weyl.action/v1",
+  "schema": "weyl.action",
   "kind": "schedule.submit",
   "graph": "double_box_ibp@7c91e4",
   "plan": [
@@ -173,5 +173,5 @@ pub enum TirKernel {
 | **输出误差标签** | `Epi{sdpb}`（外部来源，不会变成 `Exact`） | `Exact`（须通过先验高度界与符号恒等式核验） |
 
 ::: info 确定性与无 LLM 可重放
-所有通过校验的 MCP 调度动作连同输入哈希与随机种子（素数选取、运动学采样点）写入追加日志。执行 `weylc replay <log>` 可在无 LLM 环境下逐字节重现相同的 IBP 约化系数或 SDP 界，即设计原则 4。
+所有通过校验的 MCP 调度动作连同输入哈希与随机种子（素数选取、运动学采样点）写入追加日志。执行 `weylc replay <log>` 可在无 LLM 环境下逐字节重现相同的 IBP 约化系数或 SDP 界。
 :::

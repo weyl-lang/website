@@ -159,7 +159,7 @@ Below is an untrusted LLM proposal submitted via `weyl-mcp` (`weyl.rewrite.propo
 
 ```json
 {
-  "schema": "weyl.action/v1",
+  "schema": "weyl.action",
   "kind": "rewrite.propose",
   "graph": "toric_boundary@a1b2c3",
   "rule": "external-candidate",

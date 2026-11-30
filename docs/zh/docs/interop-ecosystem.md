@@ -78,15 +78,15 @@ $$S^\dagger S = I, \qquad (ST)^3 = S^2 = C, \qquad N_{ab}^c = \sum_d \frac{S_{ad
 
 在 Phase 2 的多项式方程组反解（`solve for ... such that ...`）中，Weyl 将线性约化后的模素数多项式理想交给外部进程 `msolve` 计算首一约化 Gröbner 基，再通过 Vandermonde 插值与 CRT 回到 $\mathbb{Q}(\zeta_n)$，最后由 `weyl-num` 在精确域上核验双向理想包含与全部 S-polynomial 约化为零。类似地，`weyl-lean` 将 Weyl 定理目标翻译为 Lean 4 源码，调用外部 `lean` 进程做形式化证明验证。
 
-## 数值生态互操作：Python、Julia 与 `weyl.ed-model/v1`
+## 数值生态互操作：Python、Julia 与 `weyl.ed-model`
 
 ### 1. 导出约化 ED 模型（`weylc export-ed`）
 
-如 `weyl-oracle/src/export.rs` 所示，稳定子约化是 Weyl 独有的核心逻辑，而约化之后剩下的则是标准稀疏本征值问题。`weylc export-ed` 将其序列化为 `weyl.ed-model/v1` JSON，并附带仅依赖 NumPy/SciPy 的独立脚本 `solve_ed.py`，可直接对接 QuSpin、XDiag 或 HΦ 进行交叉验证：
+如 `weyl-oracle/src/export.rs` 所示，稳定子约化是 Weyl 独有的核心逻辑，而约化之后剩下的则是标准稀疏本征值问题。`weylc export-ed` 将其序列化为 `weyl.ed-model` JSON，并附带仅依赖 NumPy/SciPy 的独立脚本 `solve_ed.py`，可直接对接 QuSpin、XDiag 或 HΦ 进行交叉验证：
 
 ```json
 {
-  "schema": "weyl.ed-model/v1",
+  "schema": "weyl.ed-model",
   "n_eff": 24,
   "constant": "-48/1",
   "z_terms": [

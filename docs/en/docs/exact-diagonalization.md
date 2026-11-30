@@ -162,10 +162,10 @@ compare gap_series against ed(
 )
 ```
 
-Running `weylc` produces a structured residual trace ready for human audit or MCP telemetry ingestion:
+Running `weylc run` executes the full pipeline, including the ED oracle verdicts for every `compare` assertion, and produces a structured residual trace ready for human audit or MCP telemetry ingestion:
 
 ```bash
-$ weylc run examples/toric_boundary.weyl --verify-ed
+$ weylc run examples/toric_boundary.weyl
 [oracle.ed] L=12 W=2 | n_eff=24 | sectors: vac(k=0, W=+1, dim=352), exc(k=pi, W=-1, dim=348)
 [oracle.ed] ray=(1, 1/2, 0) | precision=double-double (eps=4.93e-32)
   t=0.01000  |exact - series|=1.428e-26  err_bound=3.11e-30  snr=4.59e+03  [used]
@@ -175,4 +175,4 @@ $ weylc run examples/toric_boundary.weyl --verify-ed
 [oracle.ed] fitted_slope = 13.04 (expected = 13.0, tol = 0.3) -> PASS
 ```
 
-To cross-check the reduced effective Hamiltonian with an external solver (NumPy/SciPy, QuSpin, or XDiag), `weylc export-ed` emits a self-contained `weyl.ed-model/v1` JSON payload alongside a standalone `solve_ed.py` runner.
+To cross-check the reduced effective Hamiltonian with an external solver (NumPy/SciPy, QuSpin, or XDiag), `weylc export-ed` emits a self-contained `weyl.ed-model` JSON payload alongside a standalone `solve_ed.py` runner.
