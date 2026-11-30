@@ -1,0 +1,70 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "weyl",
+  "scopeName": "source.weyl",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#keywords" },
+    { "include": "#combinators" },
+    { "include": "#operators" },
+    { "include": "#numbers" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-dash.weyl",
+          "match": "--.*$"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.weyl",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.weyl",
+              "match": "\\\\."
+            }
+          ]
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.weyl",
+          "match": "\\b(model|units|given|define|claim|check|require|expand|solve|estimate|compare|theorem|for|all|with|at|in|of|around|to|from|by|and|or|where|otherwise|using|through|prove|automatically|within|falsify|such|that|modulo|on|as|every|conserved|equals|total|order|sector|the)\\b"
+        }
+      ]
+    },
+    "combinators": {
+      "patterns": [
+        {
+          "name": "entity.name.function.weyl",
+          "match": "dlog-Padé|\\b(gauge|condense|condenses|dual|stack|couple|pCUT|Hermitian|local|unitary|projector|representation|commute|subgroups|Lagrangian|algebra|topological|boundary|paramagnet|qubit|positive|integer|small|parameter|finite|group|subgroup|unknown)\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.weyl",
+          "match": "[≔∏Σ∂Λ⊠∈∋∉⟨⟩†₊₋⁻¹²³⁴⁵⁶⁷⁸⁹⁰ˣᶻ↦↔]|\\bO\\([^)]+\\)"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.weyl",
+          "match": "\\b\\d+(?:\\.\\d+)?\\b"
+        }
+      ]
+    }
+  }
+}

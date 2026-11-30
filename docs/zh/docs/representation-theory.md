@@ -1,0 +1,214 @@
+---
+title: 群表示论与量子双 D(G)
+description: 在 Weyl 中符号化处理有限群代数 ℂ[G]、共轭类、特征标表、不可约表示与 Clebsch–Gordan 分解，构造 Kitaev 量子双 D(G) 的任意子与带状算符，并完成 Ribbon(G) 边界求解与静态表示兼容性检查。
+group: 数学物理
+subgroup: 群与表示论
+order: 11
+---
+
+有限群表示论与 Kitaev 量子双模型 $D(G)$ 是非阿贝尔拓扑序与离散规范理论的代数核心。Weyl 在 `weyl-topo` 与 `weyl-types` 中把有限群、不可约表示、中心化子与 `Ribbon(G)` 代数作为一等符号对象，在精确分圆域 $\mathbb{Q}(\zeta_n)$ 上自动计算特征标表、融合规则、边界投影子与有能隙边界分类，全程无需构造指数级稠密矩阵。
+
+## 有限群代数、特征标与 Clebsch–Gordan 分解
+
+对任意有限群 $G$，群代数 $\mathbb{C}[G]$ 是以 $\{|g\rangle : g \in G\}$ 为标准正交基的 $|G|$ 维希尔伯特空间，配备左右正则表示与对角投影算符：
+
+$$L_+^g |h\rangle = |g h\rangle, \qquad L_-^g |h\rangle = |h g^{-1}\rangle, \qquad T^h |g\rangle = \delta_{g,h}|g\rangle.$$
+
+由 Artin–Wedderburn 定理，$\mathbb{C}[G] \cong \bigoplus_{\pi \in \mathrm{Irrep}(G)} \mathrm{End}(V_\pi)$，从而 $\sum_\pi d_\pi^2 = |G|$（$d_\pi = \dim V_\pi$）。每个不可约表示 $\pi$ 在同构意义下由其特征标 $\chi_\pi(g) = \operatorname{Tr}_{V_\pi}(\pi(g))$ 唯一确定；特征标在共轭类 $[g] = \{hgh^{-1} : h \in G\}$ 上为常数，满足 Schur 正交关系与融合重数公式：
+
+$$\frac{1}{|G|} \sum_{g \in G} \chi_\pi(g)^* \chi_\sigma(g) = \delta_{\pi,\sigma}, \qquad N_{\pi\sigma}^\tau = \frac{1}{|G|} \sum_{g \in G} \chi_\pi(g)\chi_\sigma(g)\chi_\tau(g)^*.$$
+
+其中 $N_{\pi\sigma}^\tau \in \mathbb{Z}_{\ge 0}$ 即 **Clebsch–Gordan 分解** $V_\pi \otimes V_\sigma \cong \bigoplus_\tau N_{\pi\sigma}^\tau V_\tau$ 的重数。为判定表示的实性、赝实性与时间反演对称性，`weyl-topo` 同时计算 **Frobenius–Schur 指标**：
+
+$$\nu_2(\pi) = \frac{1}{|G|} \sum_{g \in G} \chi_\pi(g^2) \in \begin{cases} +1 & \text{实表示（正交）} \\ -1 & \text{赝实表示（辛 / 四元数）} \\ 0 & \text{复表示（}\pi \not\cong \pi^*\text{）} \end{cases}$$
+
+以最小非阿贝尔群 $S_3 = \langle r, s \mid r^3 = s^2 = 1,\, srs = r^{-1}\rangle$ 为例，三个不可约表示均为实表示（$\nu_2 = +1$），其在 $\mathbb{Q}$ 上的精确特征标表为：
+
+| 不可约表示 $\pi$ | 维数 $d_\pi$ | $[e]$（阶 1） | $[r] = \{r, r^2\}$（阶 2） | $[s] = \{s, sr, sr^2\}$（阶 3） | $\nu_2(\pi)$ |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| $\mathbf{1}$（平凡表示） | $1$ | $1$ | $1$ | $1$ | $+1$ |
+| $\mathbf{1}_-$（符号表示） | $1$ | $1$ | $1$ | $-1$ | $+1$ |
+| $\mathbf{2}$（标准二维表示） | $2$ | $2$ | $-1$ | $0$ | $+1$ |
+
+对于二面体群 $D_4$（$|D_4| = 8$），`weyl-topo` 同样自动导出其 5 个共轭类、4 个一维表示（$\mathbf{1}, \mathbf{1}_a, \mathbf{1}_b, \mathbf{1}_{ab}$）与 1 个二维表示 $\mathbf{2}$（满足 $1^2+1^2+1^2+1^2+2^2 = 8$），并在 $\mathbb{Q}$ 上生成精确 Clebsch–Gordan 张量。
+
+## Kitaev 量子双 $D(G)$ 与 `weyl-topo` 中的中心化子计算
+
+Kitaev 量子双 $D(G)$ 的基本任意子激发（dyon）由数对 $a = ([g], \pi)$ 标记，其中 $[g]$ 为 $G$ 的共轭类（磁通），$\pi \in \mathrm{Irrep}(Z_G(g))$ 为代表元 $g$ 的**中心化子** $Z_G(g) = \{h \in G : hg = gh\}$ 的不可约表示（电荷）。`weyl-topo` 仅凭群乘法表即可在分圆域 $\mathbb{Q}(\zeta_{\exp(G)})$ 上算出完整模张量范畴（MTC）数据：每个任意子的量子维数为 $d_{([g],\pi)} = |[g]| \cdot \dim(\pi)$（满足 $\sum_a d_a^2 = |G|^2$），拓扑自旋（$T$ 矩阵对角元）为 $\theta_{([g],\pi)} = \chi_\pi(g) / \dim(\pi)$，而模 $S$ 矩阵写作
+
+$$S_{([g],\pi),([h],\sigma)} = \frac{1}{|G|} \sum_{\substack{g' \in [g],\, h' \in [h] \\ g' h' = h' g'}} \chi_\pi\!\left(k_{g'}^{-1} h' k_{g'}\right)^* \chi_\sigma\!\left(k_{h'}^{-1} g' k_{h'}\right)^*,$$
+
+其中 $k_{g'} g k_{g'}^{-1} = g'$ 将共轭类元素拉回规范中心化子。
+
+对于 $D(S_3)$（$|S_3|^2 = 36$），三个中心化子 $Z_{S_3}(e) = S_3$、$Z_{S_3}(r) = \mathbb{Z}_3$、$Z_{S_3}(s) = \mathbb{Z}_2$ 给出全部 8 种任意子（$\omega = e^{2\pi i/3}$）：
+
+| 任意子 | 共轭类 $[g]$ | 中心化子 $Z_G(g)$ | 不可约表示 $\pi$ | 量子维数 $d_a$ | 拓扑自旋 $\theta_a$ |
+| :--- | :--- | :--- | :--- | :---: | :---: |
+| $A$（真空） | $\{e\}$ | $S_3$ | $\mathbf{1}$ | $1$ | $+1$ |
+| $B$ | $\{e\}$ | $S_3$ | $\mathbf{1}_-$ | $1$ | $+1$ |
+| $C$ | $\{e\}$ | $S_3$ | $\mathbf{2}$ | $2$ | $+1$ |
+| $D$ | $\{s, sr, sr^2\}$ | $\mathbb{Z}_2$ | $+$ | $3$ | $+1$ |
+| $E$ | $\{s, sr, sr^2\}$ | $\mathbb{Z}_2$ | $-$ | $3$ | $-1$ |
+| $F$ | $\{r, r^2\}$ | $\mathbb{Z}_3$ | $1$ | $2$ | $+1$ |
+| $G$ | $\{r, r^2\}$ | $\mathbb{Z}_3$ | $\omega$ | $2$ | $\omega$ |
+| $H$ | $\{r, r^2\}$ | $\mathbb{Z}_3$ | $\omega^2$ | $2$ | $\omega^2$ |
+
+核验总量子维数平方：$\sum_a d_a^2 = 1^2 + 1^2 + 2^2 + 3^2 + 3^2 + 2^2 + 2^2 + 2^2 = 36 = |S_3|^2$。对 $D(D_4)$，5 个中心化子共产生 22 种简单任意子，总量子维数 $\mathcal{D} = |D_4| = 8$。
+
+## 顶点/格面投影子与带状算符 $F_\rho^{h,g}$
+
+在每条边放置 $\mathbb{C}[G]$ 的有向格点 $\Lambda$ 上，体哈密顿量由互相对易的顶点投影子 $A_v = \frac{1}{|G|}\sum_{g\in G} A_v^g$ 与格面投影子 $B_p$ 构成。沿原格与对偶格交替路径（带状区域 $\rho$）创生并输运任意子的**带状算符（ribbon operator）** $F_\rho^{h,g}$ 满足 $D(G)$ Hopf 代数的乘法与余乘法规则：
+
+$$F_\rho^{h_1, g_1} F_\rho^{h_2, g_2} = \delta_{g_1, g_2}\, F_\rho^{h_1 h_2, g_1}, \qquad F_{\rho_1 \rho_2}^{h, g} = \sum_{k \in G} F_{\rho_1}^{h, k} \, F_{\rho_2}^{k^{-1} h k,\, k^{-1} g}.$$
+
+由子群 $K \le G$（及 2-cocycle $\mu \in H^2(K, U(1))$）分类的有能隙边界 $\partial\Lambda$ 将边界项替换为 $A_v^K$ 与 $T_l^K$。在 `.weyl` 中，对任意有限群的通用模型写法简洁明了：
+
+```weyl
+model  quantum double D(G) with a gapped boundary of type K
+
+given  G : finite group
+given  K : subgroup of G
+given  Λ : oriented square lattice on a half-plane,   ∂Λ : boundary of Λ at y = 0
+given  |g⟩ : basis of ℂ[G] on edges(Λ)                 for g ∈ G
+
+define L₊^g ≔ Σ_{h ∈ G} |g h⟩⟨h|
+define L₋^g ≔ Σ_{h ∈ G} |h g⁻¹⟩⟨h|
+define T^h  ≔ |h⟩⟨h|
+
+define A_v^g ≔ ∏_{l out of v} L₊^g_l · ∏_{l into v} L₋^g_l
+define A_v   ≔ 1/|G| Σ_{g ∈ G} A_v^g
+define B_p   ≔ projector onto holonomy(∂p) = 1
+
+define A_v^K ≔ 1/|K| Σ_{k ∈ K} A_v^k                   for v ∈ vertices(∂Λ)
+define T_l^K ≔ Σ_{k ∈ K} T^k_l                         for l ∈ edges(∂Λ)
+
+define H ≔ − Σ_{v ∉ ∂Λ} A_v − Σ_p B_p − Σ_{v ∈ ∂Λ} A_v^K − Σ_{l ∈ ∂Λ} T_l^K
+
+claim  A_v^g : unitary,  and  g ↦ A_v^g : representation of G
+claim  A_v, B_p, A_v^K, T_l^K : projector
+claim  all terms of H commute
+
+given  𝒞 : topological order D(G)
+claim  ∂Λ condenses 𝒜(K) : Lagrangian algebra of 𝒞
+claim  dim ground space on a cylinder with boundaries K, K′ = Σ_a n_a(K) n_a(K′)
+
+check  all claims for G = S₃, K ∈ subgroups(S₃)
+check  all claims for G = D₄, K ∈ subgroups(D₄)
+
+theorem for all G, K :  [A_v^K, T_l^K] = 0
+        falsify on G ∈ {ℤ₂, S₃, D₄, Q₈}
+```
+
+### 有限实例检查（`check`）与一般定理证明（`theorem`）
+
+上述声明由两条互补的验证路径分别承接。`check` 针对具体有限群（如 $S_3$、$D_4$）在 `Qudit<G>` 上执行精确算符代数检查，并将柱面基态简并度 $\mathrm{GSD}(K, K') = \sum_a n_a(K) n_a(K')$ 与 `weyl-topo` 算出的 Lagrangian 代数重数 $n_a(K)$ 逐项核对。`theorem` 则面向全称量化命题（`for all G : finite group`）：它先在 `falsify` 列表中运行有限群反例搜索以迅速排除错误猜想，确认无反例后再经 `weyl-lean` 翻译为 Lean 4 代码完成一般性形式化证明。
+
+## 反解 `Ribbon(G)` 边界代数（`solve`）
+
+从一致性条件第一性原理反解全部有能隙边界，由 Phase 2 的 `solve` 引擎在分圆域 $\mathbb{Q}(\zeta_n)$ 上求完整代数簇：
+
+```weyl
+model  boundaries of the quantum double D(G) from the consistency conditions
+
+given  G : finite group
+given  a : unknown coefficients of Ribbon(G)
+
+solve for a such that  a a = a,  a Ω = Ω,  S[a] = a,  T[a] = a   modulo G   for G ∈ {ℤ₂, S₃}
+
+theorem ssb_boundary:
+  for all G : finite group,  H : subgroup of G
+  define A ≔ 1/|H| Σ_{h₁, h₂ ∈ H} F[h₁, h₂]
+  define Ω ≔ 1/|G| Σ_{h ∈ G} F[1, h]
+  claim  A A = A
+  claim  A Ω = Ω
+  claim  S[A] = A   and   T[A] = A
+  prove automatically within 2 h
+  falsify on G ∈ {S₃, D₄, Q₈, A₄}
+```
+
+`weyl-num` 的求解管线（`crates/weyl-num/src/solve/`）全部由 Rust 实现，依次完成线性预处理、模素数 Gröbner 基构造、精确核验与不可约分量分解。预处理阶段先在 $\mathbb{Q}(\zeta_n)$ 上消去 $a\Omega = \Omega$、$S[a]=a$、$T[a]=a$ 等线性约束，将 $|G|^2$ 个未知量压缩至 $S, T$ 轨道维数。随后 `modular.rs` 对每个素数 $p \equiv 1 \pmod n$，在全部 $\varphi(n)$ 个嵌入 $\zeta_n \mapsto \omega$ 下分别用 $\mathbb{F}_p$ 上的 Buchberger 算法计算首一约化 Gröbner 基；只有各嵌入的首项单项式一致时才采用该素数，再通过 Vandermonde 求逆将系数插值回幂基 $1, \zeta, \dots, \zeta^{\varphi(n)-1}$，跨素数做 CRT 合并并提升为有理数，绝不单独提升某一个嵌入。进入精确核验后，只有再加一个素数时提升结果保持不变，且在 $\mathbb{Q}(\zeta_n)$ 上每个生成元对候选基约化为零、候选基的全部 S-polynomial 约化为零，求解器才接受该候选——结合首项单项式与模像一致，由 Arnold 判据（*J. Symbolic Comput.* 35, 2003）直接保证两个理想相等（无需另行计算反向包含）；若没有候选通过，则退回 $\mathbb{Q}(\zeta_n)$ 上的精确 Buchberger 算法，运行结果会如实注明每个基出自哪条路线。
+
+得到精确理想后，`decompose.rs` 与 `factor.rs` 把解簇不断拆分，直到每一块都被**证明**是素的。拆分依靠 $\mathbb{Q}(\zeta_n)$ 上的因式分解（$\mathbb{Q}$ 上用 Zassenhaus，分圆扩张用 Trager 范数法，多元用 Kronecker 代换），作用于可分解的基元素、零维时分离线性型的极小多项式，以及正维时线性型在自由未知量上的特征多项式。素性由四种证书之一确立：商环是域 $K[t]/(m)$ 且 $m$ 不可约；该块是多项式映射的图（此时同时给出参数化）；商环在自由未知量上自由、秩为 $D$，且某个有理纤维是单个约化的 $D$ 次闭点；或者特征多项式不可约。最后对整个覆盖执行精确核验：每条方程在每一块上均约化为零，且输入方程加上每一块各一条 Rabinowitsch 型方程生成单位理想，从而严格保证没有解落在各块之外。
+
+```text
+$ weylc run family.weyl        # solve for a such that  T[a] = a   modulo G   for G = ℤ₂
+solve for a on G = ℤ₂: 4 unknowns, 3 after linear elimination
+  0 solution(s) in 0 orbit(s) modulo G; 1 further irreducible component(s) are not points over Q(ζ); the decomposition is complete and verified
+    component (orbit 0): irreducible family of dimension 3, degree 1; polynomial parametrization by 3 parameter(s); mapped to itself by 2 acting elements, each fixing it point by point
+warning[W0376]: on ℤ₂ the solutions of `solve for a` include a continuous family of dimension 3
+```
+
+每个分量给出维数、次数，以及点坐标、极小多项式（落在 $\mathbb{Q}(\zeta_n)$ 之外的共轭点）、参数化，或在自由未知量上的叶数。声明 `modulo K` 时，分量按轨道归类，并报告各自的稳定子以及稳定子是否逐点固定该分量。
+
+::: warning `solve` 的局限
+只有拿到证书的块才称为不可约。若没有拿到——在尝试过的坐标系中商环都不自由（混合维数或有嵌入分量，且没有可分解的基元素），或因式分解超出规模上限（Kronecker 像次数超过 2048、一元因子多于 16 个）——该块会连同原因标为“未证明不可约”，结果中如实注明。正维族的描述是 Gröbner 基加叶数；有理参数化只对多项式映射的图给出。若整个方程组的 Gröbner 基超出上限，求解器退回按支撑分块的拟设，结果标为**不完备搜索**。
+:::
+
+::: warning `modulo G` 的轨道划分原则
+Weyl **绝不**预先把未知量限制到不变子空间 $V^G$。在 $D(S_3)$ 中，三个共轭的 $\mathbb{Z}_2$ 子群 $\{1, s\}$、$\{1, sr\}$、$\{1, sr^2\}$ 组成一条长度为 3 的轨道：单个解并不是 $G$-不变量，而它们的平均也不满足幂等方程 $a^2 = a$。因此 `solve` 必须先求出完整解簇，再按群作用划分轨道。
+:::
+
+```bash
+$ weylc theorem          # 以 Weyl 源码形式列出内置定理
+theorem modular_relations:
+  for all G : finite group
+  claim  for all g, h ∈ G:  S[S[S[S[F[g, h]]]]] = F[g, h]
+  claim  for all g, h ∈ G with g h = h g:  S[T[S[T[S[T[F[g, h]]]]]]] = S[S[F[g, h]]]
+  prove automatically within 10 min
+  falsify on G ∈ {Z₂, S₃, D₄, Q₈}
+…
+```
+
+`ssb_boundary` 与 `twisted_boundary`（任意阿贝尔子群 $H$ 及其上任意 2-上闭链 $\mu$）已由 Lean 内核对全部有限群证明；`modular_relations_everywhere` 与 `boundary_is_the_vacuum` 是故意写错的命题，会在第一阶段被证伪。
+
+## `weyl-types` 中的静态不可约表示兼容性检查
+
+`weyl-types` 为每个算符推导五元组 `Op<Space, Charge, Herm, Grade, Support>`，其中 `Charge` 支持任意有限群 $G$ 的 `Rep(G)` 指标类。对按不可约表示 $\pi_1, \pi_2, \pi_3$ 变换的态与算符，类型器在编译期直接应用 **Schur 引理**：
+
+$$\langle \pi_1 | \mathcal{O}_{\pi_2} | \pi_3 \rangle \neq 0 \implies N_{\pi_2 \pi_3}^{\pi_1} \ge 1 \quad \Longleftrightarrow \quad \pi_1 \subset \pi_2 \otimes \pi_3.$$
+
+若某项算符缩并或对称性保护微扰违反选择定则（例如在 $S_3$ 中把 $\mathbf{1}_-$ 算符夹在两个 $\mathbf{1}$ 态之间，而 $N_{\mathbf{1}_-,\mathbf{1}}^{\mathbf{1}} = 0$），`weyl-types` 在进入 KIR 之前即静态判定该矩阵元恒为零，既能提前捕获对称性错误，又能自动剪除禁戒微扰通道。
+
+### 布里渊区函数的点群不可约表示
+
+对晶体点群，同一套机制可以直接从源程序使用。点群由带符号置换的整数矩阵表示（即 $m\bar{3}m$ 的子群；六角与三角晶系尚未覆盖），特征标表用 Burnside–Dixon 方法算出，Mulliken 记号由特征标导出。形如
+
+```weyl
+define J(k) ≔ 2 t_J (cos(k_x a) − cos(k_y a))
+claim  J : B₁g of 4/mmm
+claim  J(k) = 0  on  k_x = ± k_y
+```
+
+的声明，通过用特征标表把函数投影到每个不可约表示上来判定；可以分类的函数是 $\cos(\mathbf{n}\cdot\mathbf{k}a)$ 与 $\sin(\mathbf{n}\cdot\mathbf{k}a)$ 的实系数和与积。若写成 `A₁g`，会报 `E0520` 并给出算得的表示；把函数体换成 `sin(k_x a) sin(k_y a)` 则得到 `B₂g`，节线从对角线移到坐标轴上。
+
+### `weyl-topo` 中的 Lagrangian 代数与柱面基态简并度
+
+对 $D(S_3)$，`weyl-topo` 穷举与四个子群共轭类 $K \le S_3$ 对应的全部 4 个 Lagrangian 代数 $\mathcal{A}(K) = \bigoplus_a n_a(K)\, a$，并精确验证 $\sum_a n_a(K)\, d_a = |S_3| = 6$ 及模不变性 $S \mathbf{n} = \mathbf{n}$、$T \mathbf{n} = \mathbf{n}$：
+
+| 子群 $K \le S_3$ | Lagrangian 代数 $\mathcal{A}(K)$ | 总量子维数 $\sum n_a d_a$ | 同边界柱面 $\mathrm{GSD}(K, K) = \sum n_a^2$ |
+| :--- | :--- | :---: | :---: |
+| $\{e\}$（平凡子群） | $A \oplus B \oplus 2C$ | $1 + 1 + 2(2) = 6$ | $1^2 + 1^2 + 2^2 = 6$ |
+| $\mathbb{Z}_2 = \{e, s\}$ | $A \oplus C \oplus D$ | $1 + 2 + 3 = 6$ | $1^2 + 1^2 + 1^2 = 3$ |
+| $\mathbb{Z}_3 = \{e, r, r^2\}$ | $A \oplus B \oplus 2F$ | $1 + 1 + 2(2) = 6$ | $1^2 + 1^2 + 2^2 = 6$ |
+| $S_3$（全群） | $A \oplus F \oplus D$ | $1 + 2 + 3 = 6$ | $1^2 + 1^2 + 1^2 = 3$ |
+
+在 `weyl-topo` 内部，上述判定全部基于分圆域上的精确数据结构实现：
+
+```rust
+pub struct QuantumDouble {
+    pub group: FiniteGroup,
+    pub anyons: Vec<DyonLabel>,           // ([g], pi in Irrep(Z_G(g)))
+    pub s_matrix: CyclotomicMatrix,       // Q(zeta_exp(G)) 上的精确矩阵元
+    pub t_diag: Vec<Cyclotomic>,          // theta_([g], pi) = chi_pi(g) / dim(pi)
+}
+
+impl QuantumDouble {
+    pub fn lagrangian_algebras(&self) -> Vec<LagrangianAlgebra>;
+    pub fn cylinder_gsd(&self, left: &LagrangianAlgebra, right: &LagrangianAlgebra) -> usize {
+        left.mults.iter().zip(&right.mults).map(|(a, b)| a * b).sum()
+    }
+}
+```
+
+由于 `weyl-topo` 直接从群特征标与中心化子导出 `s_matrix` 与 `t_diag`，每条 `claim ∂Λ condenses 𝒜(K)` 与编织自洽性检查都能在编译期以 `Exact` 溯源完成。
+
