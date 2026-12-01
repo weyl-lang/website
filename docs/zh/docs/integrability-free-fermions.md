@@ -150,7 +150,7 @@ compare H_eff with free fermions at κ₁ = κ₂ = 0
 ```
 
 ```bash
-$ weylc run examples/toric_boundary.weyl --stage A
+$ weylc run examples/toric_boundary.weyl
 [pcut.coeffs]    generated C(m) for n ∈ {-2, 0, 2} up to order 14 (4,782,969 sequences)
 [kir.cluster]    evaluated linked clusters L ≤ 15 over 4 × 63-bit primes -> CRT exact
 [oracle.ff]      e₀(x) through O(x¹⁴):  15/15 rational coefficients EXACT MATCH (tol = 0)

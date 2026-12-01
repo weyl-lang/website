@@ -290,6 +290,8 @@ Numeric epistemic data (variances, ensemble samples) is not part of the type. It
 
 $\lambda_{\mathrm{Weyl}}$ strictly separates types (which can only express constraints $\varphi$) from propositions $P$ (arbitrary statements written in `claim`). Deciding $\Gamma \vdash P\ \mathsf{ok}$ proceeds through three levels in order. At the first level, `weyl-types` directly discharges type-level constraints: Hermiticity class, fermion parity, locality, strict indices, pCUT preconditions, `E0330` / `E0331` grade checks, and bounded enumeration of Lagrangian subgroups for abelian theories. At the second level, exact closed equalities and finite instances are decided without theorem proving—quantifier-free operator equalities by `weyl-canonical` normal forms, and statements over finite groups by direct enumeration. At the third level, universally quantified propositions containing `for all` are lowered by `weyl-lean` into Lean 4 proof obligations and certified by the Lean kernel (see [Lean Theorem Proving](./lean-proving)).
 
+Each level answers within its own scope. A level-1 diagnostic such as `E0301` says the property does not follow from the synthesized types (for example, Hermiticity is `Gen` after Add); it is not a counterexample. Level 2 is exact on the instances a claim names, and level 3 covers every instance of a theorem.
+
 What level 3 proves are statements about **physical objects**, such as group cohomology or ribbon operator identities, **not** statements about the type system itself.
 
 ## 8. Metatheory

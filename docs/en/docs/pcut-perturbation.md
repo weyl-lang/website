@@ -33,7 +33,7 @@ expand H_eff ≔ pCUT of H around H₀
        in the sector where every conserved A_v, B_p equals +1
 ```
 
-At compile time, rule `T-Pcut` checks three invariants without constructing any Hilbert-space matrix. First, it verifies mutual commutation across $H_0$ by checking every pair of templates with $O(C \cdot T_0^2 \cdot R^d)$ symplectic tests, emitting `E0413` on any violation. Second, it establishes a provable common energy quantum: each $H_0$ term squares to $1$ with an integer (or statically commensurable rational) weight, fixing $\varepsilon_0 = 2$ and $Q = N_m + J N_e$. Third, it derives a finite $T_n$ decomposition directly from the flip masks, which determine the allowed $\Delta Q$ sets: $\sigma^x_{d_i} \mapsto \{-2, 0, +2\}$, $\sigma^z_{d_i} \mapsto \{-J, +J\}$, and $\sigma^z_{h_i} \mapsto \{-2J, 0, +2J\}$.
+At compile time, rule `T-Pcut` checks three invariants without constructing any Hilbert-space matrix. First, it verifies mutual commutation across $H_0$ by checking every pair of templates with $O(C \cdot T_0^2 \cdot R^d)$ symplectic tests, emitting `E0413` on any violation. Second, it establishes a provable common energy quantum: each $H_0$ term squares to $1$ with an integer weight, fixing $\varepsilon_0 = 2$ and $Q = N_m + J N_e$. Third, it derives a finite $T_n$ decomposition directly from the flip masks, which determine the allowed $\Delta Q$ sets: $\sigma^x_{d_i} \mapsto \{-2, 0, +2\}$, $\sigma^z_{d_i} \mapsto \{-J, +J\}$, and $\sigma^z_{h_i} \mapsto \{-2J, 0, +2J\}$. Integer weights are an implementation restriction: commensurable rational weights (e.g. $J = 3/2$, quantum $\varepsilon_0 = 1$) also admit a common quantum, but `T-Pcut` does not accept them yet.
 
 Changing `J` to a continuous symbol immediately fails type checking:
 
