@@ -136,13 +136,34 @@ claim  𝒲_em : Lagrangian algebra of D(ℤ₂) ⊠ D(ℤ₂)
 
 In $D(\mathbb{Z}_2) \boxtimes D(\mathbb{Z}_2)$, `weyl-topo` enumerates all 6 Lagrangian subgroups: 2 invertible walls (identity and $e \leftrightarrow m$ swap) and 4 non-invertible factorized walls ($\{e, m\} \times \{e, m\}$).
 
-## MPO & PEPS Virtual-Symmetry Representations <Badge type="warning" text="Draft" />
+## MPO & PEPS Virtual-Symmetry Representations & LU Witnesses
 
 In the tensor-network formulation of 2+1D topological order, fixed-point ground states are **$G$-injective** (or more generally **MPO-injective**) Projected Entangled Pair States (PEPS). A bulk PEPS tensor $A^s_{\alpha\beta\gamma\delta}$ satisfies the **MPO pulling-through condition** for a matrix product operator $O_g$ acting on virtual indices:
 
 $$\sum_{\alpha'\beta'} (O_g)_{\alpha\beta,\alpha'\beta'} A^s_{\alpha'\beta'\gamma\delta} = \sum_{\gamma'\delta'} A^s_{\alpha\beta\gamma'\delta'} (O_g)_{\gamma'\delta',\gamma\delta},$$
 
-where the virtual symmetry algebra is $\mathbb{C}[G]$ for untwisted $D(G)$ (or the twisted group algebra / fusion category MPO algebra for general string-net models). Terminating the PEPS on a gapped boundary $(K, \omega)$ attaches a 1D boundary Matrix Product State (MPS) whose virtual bond transforms as a projective representation of $K$ with 2-cocycle $\omega$, realizing the boundary module category directly at the tensor level. Under this virtual symmetry breaking, the bulk $G$-MPO splits into $K$-invariant blocks on the boundary MPS, reproducing the double-coset ground-state degeneracy $|K \backslash G / K'|$ when contracting a finite cylinder PEPS between boundaries $K$ and $K'$.
+where the virtual symmetry algebra is $\mathbb{C}[G]$ for untwisted $D(G)$ (or the twisted group algebra / fusion category MPO algebra for general string-net models). Terminating the PEPS on a gapped boundary $(K, \omega)$ attaches a 1D boundary Matrix Product State (MPS) whose virtual bond transforms as a projective representation of $K$ with 2-cocycle $\omega$, realizing the boundary module category directly at the tensor level. On a finite cylinder between boundaries $K$ and $K'$, exact contraction over flat pairs $(x, h)$ gives the full $D(G)$ cylinder degeneracy (including stabilizer sectors), while restricting to $h = e$ isolates the double-coset rank $|K \backslash G / K'|$.
+
+`weyl-topo` implements sparse typed-leg exact tensors over $\mathbb{Q}(\zeta_n)$ (`tensor.rs`, `peps.rs`, `lu.rs`), closing the full loop across string-net Hamiltonians, $H^3$ cohomology, and finite-depth local unitary (LU) witnesses (`examples/string_net_peps_mpo.weyl`):
+
+```weyl
+define A, O       ≔ StringNetPEPS(Fibonacci)
+define A_ds, O_ds ≔ StringNetPEPS(Vec_ℤ₂^ω)
+define A_g        ≔ GInjectivePEPS(S₃)
+
+claim O[τ] pulls through A
+claim O_a O_b = Σ_c N_ab^c O_c
+claim PEPS(Fibonacci) is ground state of LevinWen(Fibonacci, Λ)
+claim class of MPO(Vec_ℤ₂^ω) in H³(ℤ₂, U(1)) = [1]
+claim A_g : G-injective
+
+define U ≔ LUCircuit([H(0), H(1)]; [CNOT(0,1)])
+claim  U : depth 2 unitary
+claim  U Z(0) U† = X(0) * X(1)
+claim  D(ℤ₂) ≁_LU D^ω(ℤ₂)
+```
+
+When an MPO fails pulling-through (`examples/peps_pulling_through_invalid.weyl`), `weylc check` rejects it with **E0373** and reports the exact failing leg names, index coordinates, and `lhs` / `rhs` amplitudes. For finite-depth LU equivalence, `LUCircuit` verifies disjoint layer supports, exact unitarity (or $\eta$-unitarity via $\eta^{-1} B^\dagger \eta$), and layer-by-layer conjugation $U H_0 U^\dagger = H_1$, while LU non-equivalence (`≁_LU`) is separated by exact invariants (torus GSD, modular $T$-spectrum, and $H^3$ class).
 
 ## How Weyl Verifies Boundary Hamiltonians
 

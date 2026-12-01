@@ -39,6 +39,53 @@ $$T_{(C,\pi),(C',\pi')} = \delta_{C,C'}\delta_{\pi,\pi'} \frac{\chi_\pi(r_C)}{\d
 
 其中 $x_g r_C x_g^{-1} = g$。以 $D(S_3)$ 为例，$|S_3| = 6$ 给出 8 种任意子（按 Beigi–Shor–Whalen 记号为 $A, B, C, D, E, F, G, H$），量子维数为 $\{1, 1, 2, 3, 3, 2, 2, 2\}$，总量子维数 $\mathcal{D} = \sqrt{1+1+4+9+9+4+4+4} = 6 = |S_3|$。
 
+## 有限蜂窝弦网模型
+
+`examples/fibonacci_string_net.weyl` 直接由经过五边形校验的 Fibonacci 融合数据展开 Levin–Wen 哈密顿量：
+
+```weyl
+given  𝒞 : fusion category Fibonacci
+given  Λ : honeycomb lattice on a torus (circumference 2, height 2)
+given  q : StringNet<𝒞> on edges(Λ)
+define H ≔ LevinWen(𝒞, Λ)
+
+claim  H : Hermitian
+claim  all terms of H commute
+claim  dim ground space of H = 4
+```
+
+`weylc run examples/fibonacci_string_net.weyl` 对每次圈插入做六个 $F$ 符号缩并，并在六边形的六个顶点附上融合投影子 $Q_v$，构造 $B_p = \sum_s d_s B_p^s / \sum_s d_s d_{\bar s}$（其中圈值 $d_s = 1 / F^{s\bar s s}_s[1,1]$ 由 $F$ 符号直接推出）。编译器在每个固定外腿扇区内逐块验证幂等性与厄米性，在相邻两六边形的 19 边并集上验证对易性，并在环面上由 $\operatorname{tr}(\prod_v Q_v \prod_p B_p)$ 精确算出基态简并度。Fibonacci 示例在 175 个允许环面构型上给出 $\mathrm{GSD} = 4$，相邻两六边形的 19 边区域包含 7,985 个允许构型。
+
+全部系数严格停留在 $\mathbb{Q}(\zeta_{10})$ 内，无需扩域。在代码使用的非幺正 Fibonacci 顶点规范下，构型相关的对角度规为 $\eta_I = \phi^{\lfloor N_{\tau\tau\tau}(I)/2\rfloor}$；由于任意固定外腿扇区内 $N_{\tau\tau\tau}$ 的奇偶性守恒，去掉公共平方根因子后仍保持内积关系。编译器通过 `MatrixUnitOp::config_metric_defect` 逐项验证 $\eta_I (B_p)_{IJ} = \overline{(B_p)_{JI}} \eta_J$（失败时报告具体矩阵元），同时保留 `is_metric_hermitian` 用于边因子化度规。
+
+该流程同样支持带定向（可非自对偶）标签的 `fusion category Vec(ℤ₂)` 与 `Vec(ℤ₃)`，并支持通过 $F$ 符号覆写表达扭曲理论（如双半子与 $\mathbb{Z}_3^\omega$）。当前显式扇区预算支持最多 3 个单对象，环面计算上限为 24 条边及 200 万未约束构型；`Vec(ℤ₂)` 的格面与顶点算符已与对偶晶格上的量子双算符逐项对拍。
+
+`examples/fibonacci_string_net_invalid.weyl` 修改了一个 $F$ 符号，`weylc check` 会在展开哈密顿量之前以 **E0370** 拒绝并指出违背五边形方程的通道；若声明了错误的基态简并度，则会以 **E0340** 报错。
+
+## 群上同调 $H^3 / H^4$、扭曲量子双 $D^\omega(G)$ 与 SPT 模型
+
+`weyl-topo` 在 bar 分解上使用任意精度 `BigInt` Smith 标准形，并结合循环群与有限阿贝尔直积的显式生成元公式，精确计算有限群上同调 $H^n(G, U(1))$（包括 $H^3$ 与 $H^4$）。给定任意 3-上闭链 $\omega \in H^3(G, U(1))$：
+
+- **扭曲量子双 $D^\omega(G)$**：通过斜积 $\tau_g \omega$ 构造中心化子 $Z_G(g)$ 上的 2-上闭链，借助中心扩张 $\tilde{Z}_G(g)$ 精确计算投影不可约特征标，并在 $\mathbb{Q}(\zeta_N)$ 内验证扭曲模矩阵 $S, T$ 与 Verlinde 融合环（包括 $T = \{1, 1, i, -i\}$ 的双半子 $D^\omega(\mathbb{Z}_2)$ 以及 $H^3(S_3, U(1)) \cong \mathbb{Z}_6$ 的全部 6 个 $D^\omega(S_3)$ 类）。其微观格点哈密顿量直接将 $\mathrm{Vec}_G^\omega$ 送入蜂窝弦网展开器生成。
+- **群上同调 SPT 与反常边界对称**：`SPT(G, ω)` 在闭合四面体球面上构造对易厄米不动点投影子（$\mathrm{GSD} = 1$）与在位体对称 $U_g$（精确校验 $[U_g, H] = 0$ 与 $U_g U_h = U_{gh}$）；`EdgeSymmetry(ω, n)` 直接由 $\omega$ 推导 1 维非在位边界对称 $U_g|h\rangle = \prod_i \omega(g, h_i, h_i^{-1} h_{i+1}) |gh\rangle$（在 $G = \mathbb{Z}_2$ 非平凡类上即 CZX 边界作用）。
+- **上同调等价与边界阻碍**：`claim ω ~ ω'` 校验上同调类等价（不等价时报 **E0350**）；有能隙边界校验 $\omega|_K = d\psi$（如 `examples/double_semion_invalid_boundary.weyl` 中双半子上的 $K = \mathbb{Z}_2$ 受阻并报 **E0372**）。
+
+```weyl
+-- examples/double_semion_czx.weyl
+ω ≔ generator 1 of H³(ℤ₂, U(1))
+𝒞 ≔ D^ω(ℤ₂)
+define K ≔ {1}
+define H_dw  ≔ LevinWen(Vec_ℤ₂^ω, Λ)
+define H_spt ≔ SPT(ℤ₂, ω)
+define U_edge ≔ EdgeSymmetry(ω, 4)
+define ψ ≔ trivialization of ω on K
+
+claim boundary K admissible for D^ω(ℤ₂)
+claim ∂Λ condenses (K, ψ)
+claim dim ground space of H_dw = 4
+claim dim ground space of H_spt = 1
+```
+
 ## Weyl 中的范畴组合子
 
 Weyl 提供五个正交的高层组合子，同时作用于哈密顿量模型与拓扑序类型（由 `weyl-types` 与 `weyl-topo` 协同检查）：

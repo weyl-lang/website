@@ -39,6 +39,75 @@ $$T_{(C,\pi),(C',\pi')} = \delta_{C,C'}\delta_{\pi,\pi'} \frac{\chi_\pi(r_C)}{\d
 
 where $x_g r_C x_g^{-1} = g$. For $D(S_3)$, $|S_3| = 6$ yields 8 anyons ($A, B, C, D, E, F, G, H$ in Beigi–Shor–Whalen notation) with quantum dimensions $\{1, 1, 2, 3, 3, 2, 2, 2\}$ and total quantum dimension $\mathcal{D} = \sqrt{1+1+4+9+9+4+4+4} = 6 = |S_3|$.
 
+## Finite Honeycomb String Nets
+
+`examples/fibonacci_string_net.weyl` constructs the Levin–Wen Hamiltonian from
+the verified Fibonacci fusion data:
+
+```weyl
+given  𝒞 : fusion category Fibonacci
+given  Λ : honeycomb lattice on a torus (circumference 2, height 2)
+given  q : StringNet<𝒞> on edges(Λ)
+define H ≔ LevinWen(𝒞, Λ)
+
+claim  H : Hermitian
+claim  all terms of H commute
+claim  dim ground space of H = 4
+```
+
+`weylc run examples/fibonacci_string_net.weyl` contracts six F-symbols for each
+loop insertion, includes the six vertex projectors, and forms
+$B_p=\sum_s d_s B_p^s/\sum_s d_s d_{\bar s}$ (with $d_s = 1/F^{s\bar s s}_s[1,1]$).
+It checks idempotency and Hermiticity in each fixed outer-leg sector, checks
+adjacent plaquettes on their 19-edge union, and computes the torus ground-space
+dimension as $\operatorname{tr}(\prod_v Q_v\prod_p B_p)$. The Fibonacci example
+gives 4 from 175 fusion-admissible torus states; the unwrapped adjacent patch
+has 7,985 admissible configurations.
+
+All coefficients remain in $\mathbb Q(\zeta_{10})$. For the supplied Fibonacci
+vertex normalization, the diagonal metric is
+$\eta_I=\phi^{\lfloor N_{\tau\tau\tau}(I)/2\rfloor}$. The parity of
+$N_{\tau\tau\tau}$ is constant within a fixed exterior sector, so removing its
+common square-root factor preserves the inner product relation. The compiler
+checks $\eta_I(B_p)_{IJ}=\overline{(B_p)_{JI}}\eta_J$ entrywise.
+`MatrixUnitOp::config_metric_defect` checks this configuration weight and
+reports the first failing matrix element; `is_metric_hermitian` retains the
+factorized local metric interface.
+
+The finite workflow also accepts `fusion category Vec(ℤ₂)` and `Vec(ℤ₃)` with
+oriented, possibly non-self-dual labels. Its explicit-sector budget is three
+simple labels, and torus calculations are bounded by 24 edges and two million
+unconstrained configurations. The Vec(ℤ₂) projected plaquette and vertex terms
+are independently compared with the dual-lattice quantum-double operators.
+
+`examples/fibonacci_string_net_invalid.weyl` changes one F-symbol. `weylc check`
+rejects it with **E0370**, naming the failed pentagon before any Hamiltonian is
+expanded. A wrong ground-space claim is rejected with **E0340**.
+
+## Group Cohomology $H^3 / H^4$, Twisted Doubles $D^\omega(G)$, and SPT Models
+
+`weyl-topo` computes exact finite-group cohomology $H^n(G, U(1))$ (including $H^3$ and $H^4$) using arbitrary-precision `BigInt` Smith Normal Form on the bar resolution, alongside explicit closed-form generators for cyclic groups and finite abelian direct products. From any 3-cocycle $\omega \in H^3(G, U(1))$:
+
+- **Twisted Quantum Double $D^\omega(G)$**: computes slant-product 2-cocycles $\tau_g \omega$ on centralizers $Z_G(g)$, extracts $\tau_g \omega$-projective irreducible characters via the central extension $\tilde{Z}_G(g)$, and verifies the exact twisted modular $S, T$ matrices and Verlinde fusion ring in $\mathbb{Q}(\zeta_N)$ (e.g. Double Semion $D^\omega(\mathbb{Z}_2)$ with $T = \{1, 1, i, -i\}$ and all 6 classes of $D^\omega(S_3)$ for $H^3(S_3, U(1)) \cong \mathbb{Z}_6$). The microscopic lattice Hamiltonian is automatically expanded by feeding $\mathrm{Vec}_G^\omega$ into the honeycomb string-net engine.
+- **Group-Cohomology SPT & Anomalous Edge Symmetry**: `SPT(G, ω)` constructs commuting Hermitian fixed-point projectors on a closed triangulated sphere ($\mathrm{GSD} = 1$) with on-site bulk symmetry $U_g$ satisfying $[U_g, H] = 0$ and $U_g U_h = U_{gh}$, while `EdgeSymmetry(ω, n)` derives the non-on-site 1D boundary symmetry $U_g|h\rangle = \prod_i \omega(g, h_i, h_i^{-1} h_{i+1}) |gh\rangle$ directly from $\omega$ (yielding the CZX edge action for $G = \mathbb{Z}_2$).
+- **Cohomology Equivalence & Boundary Obstructions**: `claim ω ~ ω'` checks exact cohomology equivalence (rejecting inequivalent classes with **E0350**), and boundary admissibility checks $\omega|_K = d\psi$ (rejecting obstructed subgroups such as $K = \mathbb{Z}_2$ on Double Semion with **E0372**, as in `examples/double_semion_invalid_boundary.weyl`).
+
+```weyl
+-- examples/double_semion_czx.weyl
+ω ≔ generator 1 of H³(ℤ₂, U(1))
+𝒞 ≔ D^ω(ℤ₂)
+define K ≔ {1}
+define H_dw  ≔ LevinWen(Vec_ℤ₂^ω, Λ)
+define H_spt ≔ SPT(ℤ₂, ω)
+define U_edge ≔ EdgeSymmetry(ω, 4)
+define ψ ≔ trivialization of ω on K
+
+claim boundary K admissible for D^ω(ℤ₂)
+claim ∂Λ condenses (K, ψ)
+claim dim ground space of H_dw = 4
+claim dim ground space of H_spt = 1
+```
+
 ## Categorical Combinators in Weyl
 
 Weyl provides five orthogonal combinators that compose both Hamiltonians and topological orders (`weyl-types` + `weyl-topo`):

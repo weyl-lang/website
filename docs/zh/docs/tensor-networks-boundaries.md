@@ -136,7 +136,7 @@ claim  𝒲_em : Lagrangian algebra of D(ℤ₂) ⊠ D(ℤ₂)
 
 在 $D(\mathbb{Z}_2) \boxtimes D(\mathbb{Z}_2)$ 中，`weyl-topo` 自动枚举出全部 6 个 Lagrangian 子群：2 条可逆畴壁（恒等与 $e \leftrightarrow m$ 交换）以及 4 条不可逆因子化畴壁（$\{e, m\} \times \{e, m\}$）。
 
-## MPO 与 PEPS 虚指标对称张量表示 <Badge type="warning" text="设计稿" />
+## MPO 与 PEPS 虚指标对称张量表示及 LU 见证
 
 在 2+1 维拓扑序的张量网络描述中，固定点基态由 **$G$-单射**（一般情形为 **MPO-单射**）投影纠缠对态（PEPS）给出。体相局部张量 $A^s_{\alpha\beta\gamma\delta}$ 对作用在虚指标上的矩阵乘积算符（MPO）$O_g$ 满足**拉穿条件（pulling-through condition）**：
 
@@ -144,7 +144,28 @@ $$\sum_{\alpha'\beta'} (O_g)_{\alpha\beta,\alpha'\beta'} A^s_{\alpha'\beta'\gamm
 
 其中无扭曲 $D(G)$ 对应的虚对称代数为群代数 $\mathbb{C}[G]$（一般弦网模型对应融合范畴 MPO 代数）。
 
-在有能隙边界 $(K, \omega)$ 处截断 PEPS，等价于在边界上粘贴一条作为模范畴对象的一维边界矩阵乘积态（MPS），其虚指标键空间按 $K$ 的 $\omega$-投影表示变换。此时体相 $G$-MPO 作用到边界 MPS 上会分解为 $K$-不变块，体现出虚指标层面的对称破缺；将有限柱面 PEPS 收缩在两条边界 $K$ 与 $K'$ 之间时，非零独立迹的个数恰好重现双陪集简并度 $|K \backslash G / K'|$。
+在有能隙边界 $(K, \omega)$ 处截断 PEPS，等价于在边界上粘贴一条作为模范畴对象的一维边界矩阵乘积态（MPS），其虚指标键空间按 $K$ 的 $\omega$-投影表示变换。在两条边界 $K$ 与 $K'$ 之间的有限柱面上，对平坦对 $(x, h)$ 精确求秩即可重现完整的 $D(G)$ 柱面基态简并度（含稳定子扇区），而限制到 $h = e$ 则给出双陪集秩 $|K \backslash G / K'|$。
+
+`weyl-topo` 在 $\mathbb{Q}(\zeta_n)$ 上实现了带类型腿的精确稀疏张量（`tensor.rs`、`peps.rs`、`lu.rs`），将弦网哈密顿量、$H^3$ 上同调与有限深度局域幺正（LU）见证串联成完整闭环（见 `examples/string_net_peps_mpo.weyl`）：
+
+```weyl
+define A, O       ≔ StringNetPEPS(Fibonacci)
+define A_ds, O_ds ≔ StringNetPEPS(Vec_ℤ₂^ω)
+define A_g        ≔ GInjectivePEPS(S₃)
+
+claim O[τ] pulls through A
+claim O_a O_b = Σ_c N_ab^c O_c
+claim PEPS(Fibonacci) is ground state of LevinWen(Fibonacci, Λ)
+claim class of MPO(Vec_ℤ₂^ω) in H³(ℤ₂, U(1)) = [1]
+claim A_g : G-injective
+
+define U ≔ LUCircuit([H(0), H(1)]; [CNOT(0,1)])
+claim  U : depth 2 unitary
+claim  U Z(0) U† = X(0) * X(1)
+claim  D(ℤ₂) ≁_LU D^ω(ℤ₂)
+```
+
+当用户写错 MPO 导致拉穿条件失败时（`examples/peps_pulling_through_invalid.weyl`），`weylc check` 以 **E0373** 报错并精确指出失败腿名、指标坐标以及左右两侧振幅。有限深度 LU 见证检查器验证每层门支撑互不相交、幺正性（含度规下的 $\eta^{-1} B^\dagger \eta$）以及逐层共轭 $U H_0 U^\dagger = H_1$；不等价一侧（`≁_LU`）则由环面 GSD、模 $T$ 谱与 $H^3$ 上同调类等精确不变量分离。
 
 ## Weyl 如何校验边界哈密顿量
 
