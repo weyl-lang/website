@@ -179,4 +179,4 @@ cargo bench --workspace
 
 ## CI 与发版门控清单
 
-每次代码合入与版本发布均严格执行分级门控。PR 合并门控要求全部 L1 性质测试、L2 类型正反例与快照测试、L3 项流差分测试通过，且 Criterion 基准退化不超过 $10\%$。夜间构建门控在此基础上执行 L4 Stage A 14 阶自由费米子零容差核验、L5 Stage B 双双精度 ED 残差斜率校验、全量变异测试以及 `weylc replay` 确定性校验。进入发版门控前，还必须在锁定版 Lean 4 / Mathlib 环境下重验全部内置定理（`modular_relations`、`ssb_boundary`、`twisted_boundary`），并确认启发式、随机与 LLM 三种调度器的产出逐字节一致。
+每次代码合入与版本发布均严格执行分级门控。PR 合并门控要求全部 L1 性质测试、L2 类型正反例与 `insta` 诊断快照、`weyl-hir/tests/no_identifier_literals.rs`（静态禁止精化器按用户标识符字面拼写分支）、L3 项流差分测试通过，且 Criterion 基准退化不超过 $10\%$。夜间构建门控在此基础上执行 `fuzz/` 模糊测试、L4 Stage A 14 阶自由费米子零容差核验、L5 Stage B 双双精度 ED 残差斜率校验、全量变异测试以及 `weylc replay` 确定性校验。进入发版门控前，还必须在锁定版 Lean 4 / Mathlib 环境下重验全部内置定理（`modular_relations`、`ssb_boundary`、`twisted_boundary`），并确认启发式、随机与 LLM 三种调度器的产出逐字节一致。

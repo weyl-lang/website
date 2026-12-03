@@ -268,7 +268,9 @@ $$\frac{\Gamma \vdash M \Rightarrow \mathrm{Model}[\Lambda; \mathfrak{A}; G; \ma
 
 $$\mathbb{E} = \mathcal{I} \times \mathcal{P}_{\mathrm{fin}}(\mathrm{Src}) \times \mathcal{M},$$
 
-其中三个分量各司其职：$\mathcal{I}$ 是固定变量集 $\vec{x}$ 上的单项式理想（截断余项），在 `Trunc` 中以 Dickson 基（极小生成元反链）唯一表示；$\mathrm{Src}$ 为认知来源标签（`EpiSource`），包含 `PadeSpread`、`TruncationAt`、`MonteCarlo`、`NeuralPotential` 与 `External` 五种；$\mathcal{M}$ 则是传播方法（`EpiMethod`），构成全序 $\mathrm{Exact} < \mathrm{JointEnsemble} < \mathrm{LinearizedDelta} < \mathrm{ConservativeBound}$——因此分级是三元组，而不是非正式记号 $(I, E)$ 所暗示的二元组。
+其中三个分量各司其职：$\mathcal{I}$ 是固定变量集 $\vec{x}$ 上的单项式理想（截断余项），在 `Trunc` 中以 Dickson 基（极小生成元反链）唯一表示；$\mathrm{Src}$ 为认知来源标签（`EpiSource`），包含 `PadeSpread`、`TruncationAt`、`MonteCarlo`、`NeuralPotential`、`ScalingLimit` 与 `External` 六种；$\mathcal{M}$ 则是传播方法（`EpiMethod`），构成全序 $\mathrm{Exact} < \mathrm{JointEnsemble} < \mathrm{LinearizedDelta} < \mathrm{ConservativeBound}$——因此分级是三元组，而不是非正式记号 $(I, E)$ 所暗示的二元组。
+
+在核心值类型上，`weyl-types` 已将 `Op` 与 `Model` 收拢为哈密顿语境 `Ty::Ham(HamTy)`，使 `Scalar`、`Series`、`Zero` 成为跨语境顶层类型，并列提供协变微扰 `Ty::Cov(CovTy)`、一等态与精化态集合 `Ty::State(StateTy)` / `Ty::States(StateTy)`（支持 `StateTy::refines` 子类型关系）、态上泛函 `Ty::Functional(FunctionalTy)` 以及理论态射的陪域 `Ty::Theory(TheoryTy)`。严格指标已升级为签名注册的开放指标表 `IndexRegistry` 与广义量纲 $\mathbb{Z}^k \oplus \mathbb{Q}\cdot\varepsilon$（`RatExp`）。理论态射（`Fourier`、`Gauge`、`Dual`、`SchriefferWolff`、`ScalingLimit`）通过统一的 `TheoryMorphism::error_contract` 传播输入误差等级，其中 `scaling_limit` 若无 Lean 证明则引入 `Epi{ScalingLimit}`。
 
 **序与运算**（`err.rs`）：
 
@@ -311,13 +313,11 @@ $\lambda_{\mathrm{Weyl}}$ 将类型（只能表达约束 $\varphi$）与命题 $
 | 猜想 5（Exact 无干扰） | 若 $\Gamma \vdash e \Rightarrow \tau \mathbin{@} (I, \varnothing, \mathrm{Exact})$，则 $e$ 的值不依赖任何认知来源 | **未证明**；当前实现的 Est **违反**证明思路中的前提（见 §8.2 的 Est 丢失来源偏差） | — |
 | 猜想 6（可容许性） | 高层构造的类型等于其展开式类型的擦除 | **未证明**；实现中做运行时部分检查（§5.9） | `check_admissible` |
 
-**Lean 形式化的状态。** 目前的**计划**是用 Lean 4 形式化指标理论的代数律、猜想 1 的 Pauli 片段、Sel 与猜想 5。目前 `weyl/lean/WeylLib/` 只有 `Boundary`、`DoubleCoset`、`Duality`、`Gauge`、`Modular`、`Ribbon`、`Twisted` 七个文件，内容都是关于物理模型的引理，**没有任何关于 $\lambda_{\mathrm{Weyl}}$ 类型判断的形式化。**
+**Lean 形式化的状态。** 目前的**计划**是用 Lean 4 形式化指标理论的代数律、猜想 1 的 Pauli 片段、Sel 与猜想 5。目前 `weyl/lean/WeylLib/` 包含 `Boundary`、`DoubleCoset`、`Duality`、`Gauge`、`Modular`、`Ribbon`、`Scaling`、`Twisted` 八个文件，内容都是关于物理模型与标度极限收敛的引理，**没有任何关于 $\lambda_{\mathrm{Weyl}}$ 类型判断的形式化。**
 
 ### 8.2 当前实现中已知的偏差
 
-直接审查代码可以定位出五处偏差，它们使猜想 1 或猜想 5 对当前实现**不成立**，或引入了额外前提。首先是费米子算符的对易判零：由于费米子模式生成元取单位分次（§5.1），任意两个费米子算符间的双特征均为 $+1$，而 `synth_comm` 不读取 $f$，导致 $[c_i, c_j]$ 被误判为 `Zero`——但实际上 $c_i c_j = -c_j c_i$，因而 $[c_i, c_j] = 2 c_i c_j \neq 0$；`check_pcut` 的两两对易检查存在同样缺陷，修正方式是将 $f$ 并入双特征，令 $\epsilon_{\mathrm{tot}} = \epsilon_{\mathrm{Pauli}} \cdot (-1)^{f_1 f_2}$。其次是荷的合成：`synth_mul` 对 `Single` 荷直接做按位异或，对融合群非 $\mathbb{Z}_2^k$ 的阿贝尔理论（如 $D(\mathbb{Z}_3)$）会得出错误结果，尽管 `AnyonCharge::fuse_in` 已实现按理论融合，`synth_mul` 却尚未调用。
-
-另外三处偏差涉及选择定则、外推与可容许性检查。选择定则中的不可约表示仅按字符串比较（§5.7），没有表示环上的计算，规则的可靠性完全取决于用户给出的表示名字是否准确；`Est` 在实现中用 $\{M\}$ 覆盖原有来源集合（§5.8），而非按规格取 $E \cup \{M\}$，使链式外推的结果遗漏上游来源；可容许性检查则只比对 $h$、$f$、$\mathfrak{A}$、$\sigma$ 与 $\gamma$，未涵盖 $q$ 与 $S$（§5.9）。
+此前代码审查定位的费米子对易判零（模式生成元不再按 Pauli 双特征判零）与阿贝尔荷融合（`synth_mul` 改用 `ChargeSet::fuse_pairwise` 按理论融合而非按位异或）两处偏差均已修复并由回归测试固定。目前仍残留三处涉及选择定则、外推与可容许性检查的偏差：一般表示选择定则中的不可约表示标签仍存在按名比较的路径（§5.7；自旋群与点群 $k$ 空间谐波则已按特征标表与群平均精确判定）；`Est` 在实现中用 $\{M\}$ 覆盖原有来源集合（§5.8），而非按规格取 $E \cup \{M\}$，使链式外推的结果遗漏上游来源；可容许性检查则只比对 $h$、$f$、$\mathfrak{A}$、$\sigma$ 与 $\gamma$，未涵盖 $q$ 与 $S$（§5.9）。
 
 ### 8.3 不声称的性质
 

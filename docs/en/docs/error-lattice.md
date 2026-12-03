@@ -108,6 +108,7 @@ pub enum EpiSource {
     MonteCarlo { samples: u64 },
     NeuralPotential { model: String },
     External(String),
+    ScalingLimit,
 }
 
 pub enum EpiMethod { Exact, JointEnsemble, LinearizedDelta, ConservativeBound }
@@ -135,6 +136,8 @@ pub trait ErrLattice {
 pub fn add_err(a: &ValueInfo, b: &ValueInfo) -> Err;
 pub fn mul_err(a: &ValueInfo, b: &ValueInfo) -> Err;
 ```
+
+Theory morphisms (`TheoryMorphism`: `Fourier`, `Gauge`, `Dual`, `SchriefferWolff`, `ScalingLimit`) propagate input grades through a uniform `error_contract`: exact algebraic maps (`fourier`, `gauge`, `dual`) preserve the input grade; `SchriefferWolff` and `pCUT` retain the input epistemic sources and existing truncation while joining the new truncation ideal; and `scaling_limit of M [by theorem T]` attaches `EpiSource::ScalingLimit` (which cannot be stripped manually) unless discharged by a Lean-audited `WeylLib.ScalingFamily.Converges` theorem.
 
 ## `require`: accuracy requirements and fallbacks
 

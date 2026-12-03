@@ -110,6 +110,7 @@ pub enum EpiSource {
     MonteCarlo { samples: u64 },
     NeuralPotential { model: String },
     External(String),
+    ScalingLimit,
 }
 
 pub enum EpiMethod { Exact, JointEnsemble, LinearizedDelta, ConservativeBound }
@@ -137,6 +138,8 @@ pub trait ErrLattice {
 pub fn add_err(a: &ValueInfo, b: &ValueInfo) -> Err;
 pub fn mul_err(a: &ValueInfo, b: &ValueInfo) -> Err;
 ```
+
+理论态射（`TheoryMorphism`：`Fourier`、`Gauge`、`Dual`、`SchriefferWolff`、`ScalingLimit`）通过统一的 `error_contract` 传播输入误差等级：代数精确态射（`fourier`、`gauge`、`dual`）原样保持输入等级；`SchriefferWolff` 与 `pCUT` 在保留输入 `epi` 与原有截断的前提下合入本次截断理想；`scaling_limit of M [by theorem T]` 若未引用通过 Lean 审计的收敛定理（`WeylLib.ScalingFamily.Converges`），则附加 `EpiSource::ScalingLimit` 且禁止手工剥离。
 
 ## `require`：精度要求与回退
 

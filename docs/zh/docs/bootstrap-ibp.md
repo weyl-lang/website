@@ -11,7 +11,7 @@ status: draft
 
 ## 统一的代数约化架构
 
-两条工作流沿同一四层 IR（`HIR → SIR → KIR → TIR`）下沉，LLM 不接触系数与代数结果，每个值携带静态误差标签 `Err = Trunc × EpiKind`。在符号生成阶段（HIR 与 SIR），用户在 `.weyl` 中声明算符代数或传播子族及对称性约束，由 `weyl-canonical` 将算符乘积或位移关系规约至规范形式（Weyl 序玻色/费米字、迹字或位移单项式）。进入稀疏约化阶段（KIR）后，`weyl-cas` 借助 8 字节对齐扁平项流与 63 位素数域算术（`weyl-num::Fp`）处理千万级稀疏关系。最终在 TIR 后端，经验证的约束块分别通过 `TirKernel::SdpBlock`（导出为外部 SDPB 的输入文件）或 `TirKernel::IbpSystem`（有限域稀疏消元与有理重构）下沉，严格区分 `Exact` 与认知误差标签。
+两条工作流沿同一四层 IR（`HIR → SIR → KIR → TIR`）下沉，LLM 不接触系数与代数结果，每个值携带静态误差标签 `Err = Trunc × EpiKind`。在前端类型层，`weyl-types` 与 `weyl-hir` 已提供一等承载类型 `Ty::States(StateTy)`（经 `moment_cone of H in sector S` 构造，携带 $\omega([H, \mathcal{O}])=0$ 与半正定约束并保持输入误差等级）与协变微扰语境 `Ty::Cov(CovTy)`（`Amplitude` / `LoopIntegral` / `IbpRelation`）。在符号生成阶段（HIR 与 SIR），用户在 `.weyl` 中声明算符代数或传播子族及对称性约束，由 `weyl-canonical` 将算符乘积或位移关系规约至规范形式（Weyl 序玻色/费米字、迹字或位移单项式）。进入稀疏约化阶段（KIR）后，`weyl-cas` 借助 8 字节对齐扁平项流与 63 位素数域算术（`weyl-num::Fp`）处理千万级稀疏关系。最终在 TIR 后端，经验证的约束块分别通过 `TirKernel::SdpBlock`（导出为外部 SDPB 的输入文件）或 `TirKernel::IbpSystem`（有限域稀疏消元与有理重构）下沉，严格区分 `Exact` 与认知误差标签。
 
 ## 第一部分：量子力学与矩阵模型自举
 
