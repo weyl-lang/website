@@ -90,7 +90,7 @@ When the LLM suggests simplifying SIR templates via a local unitary transformati
 }
 ```
 
-If the check passes, the rewrite is adopted; if it fails, the proposal is rejected and the templates are unchanged. A rejected proposal still counts as an executed action: it is logged and counted against the quota.
+If the check passes, the rewrite is adopted; if it fails, the proposal is rejected and the templates are unchanged. The rejection carries a structured `counterexample`: the exact normal-form word whose coefficients differ, the type invariant that broke, or the unknown rule (see [E-Graph Rewriting](./egraph-rewriting)). A rejected proposal still counts as an executed action: it is logged and counted against the quota.
 
 ## Deterministic Telemetry & Diagnostics (`weyl.telemetry`)
 
@@ -114,11 +114,32 @@ Whenever a pass or oracle fails, the compiler emits a structured `weyl.telemetry
     "expected_slope": 13.0,
     "precision": "double-double",
     "size_L": 16,
-    "first_bad_order": 8
+    "first_bad_order": 8,
+    "counterexample": {
+      "kind": "ray_residual",
+      "observable": "gap",
+      "ray": ["x"],
+      "size_l": 16,
+      "height_w": 4,
+      "fit_window": [0.05, 0.2],
+      "fitted_slope": 8.9,
+      "expected_slope": 13.0,
+      "first_bad_order": 8,
+      "worst_point": { "t": 0.2, "residual": 3.1e-9, "numerical_error": 4.0e-15 }
+    }
   },
   "hints": ["terms at order 8 involve clusters of length 9 for the first time"]
 }
 ```
+
+When an oracle rejects a derivation, `oracle.counterexample` holds a concrete witness in terms of the original problem (`OracleCounterexample`, tagged by `kind`). Like `hints`, it comes from the oracle and not from an LLM:
+
+| `kind` | Oracle | Witness |
+| --- | --- | --- |
+| `coefficient_mismatch` | closed-form reference (e.g. free fermions) | observable, order, optional hopping distance $\delta$, exact `got`, `expected` and `difference` |
+| `ray_residual` | ED | observable, ray, $L$, $W$, fit window, fitted and expected slope, first bad order, worst sample point $t$ with residual and numerical error |
+| `sw_block_violation` | Schrieffer–Wolff, mod $p$ | violated condition, offending monomial and order, block dimension, Fock state bits, prime |
+| `sw_trace_mismatch` | Schrieffer–Wolff, mod $p$ | weight word, power $k$, order, block dimension, ray, prime, and both traces $\mathrm{Tr}(w H^k)$, $\mathrm{Tr}(w H_{\mathrm{eff}}^k) \bmod p$ |
 
 ## Hash-Chained Logs & Bit-Exact Replay (`weylc replay`)
 
@@ -148,10 +169,57 @@ pub struct ReplayEntry {
 
 Every prediction returned by the runtime is strictly epistemic: it is an `Evaluation` graded with `Err::epistemic` and the source `NeuralPotential { model }`, with no constructor capable of producing an exact grade from a network output. Alongside the predicted value, the committee's variance and its individual members' values travel as a `RuntimeUncertainty`. During inference, `Runtime::evaluate` rejects a prediction whenever the committee's energy or force spread exceeds its configured threshold or a descriptor falls outside the range seen in training. When a `Reference` fallback (such as an analytic potential or external code) is supplied, the fallback answers instead and the result records who answered and why—following the semantics of `require … otherwise …`; without a fallback, the gate violation is a hard error.
 
-In the test suite a committee of four networks is fitted to a Morse trimer: inside the training range it is accepted and accurate, and all three out-of-range molecules are sent to the fallback, or rejected when there is none.
+In the test suite a committee of four networks is fitted to a Morse trimer. Inside the training range it is accepted and accurate. All three out-of-range molecules are sent to the fallback, or rejected when there is none.
+
+### Surface `require` gates: hard, soft, and per-axis force
+
+Gate thresholds can be written in `.weyl` surface syntax. The targets are physical `given` declarations whose dimension is energy or force:
+
+```weyl
+model neural_gate_demo
+given E : energy ± σ from neural potential demo
+given F : force ± σ from neural potential demo
+require uncertainty of E < 10⁻³ eV/atom otherwise fallback_dft
+require uncertainty of F_x < 2.5 × 10⁻⁴
+```
+
+`extract_surface_gates` (weylc/src/neural.rs) parses and elaborates the file, then turns each `require uncertainty` item into a `SurfaceGatePolicy`. `RuntimeSpec::apply_surface_gate` installs each policy in the runtime's `Gate`. Both steps fail closed:
+
+- A source with errors, an unreadable threshold, or a target that is not a declared energy or force is an error. A gate is never skipped or guessed.
+- A threshold written with a unit is converted to the runtime's declared model `units`. In the example, 10⁻³ eV/atom becomes 1 meV/atom. A unit with no declared model units is an error.
+- `otherwise <action>` must name the runtime's configured fallback. If it names another fallback, or the runtime has none, that is an error.
+
+The two forms behave differently:
+
+- **Hard** (`require` without `otherwise`). A violation of this quantity is an error, even if a fallback exists for other gates.
+- **Soft** (`require … otherwise <fallback>`). A violation sends the configuration to the fallback.
+
+When several `require`s target the same quantity, the tightest threshold wins. Comparisons are strict (`σ < t`), so equality violates, and so does a NaN spread.
+
+A Cartesian component `F_x`, `F_y` or `F_z` resolves its dimension through the declaration of `F`. It gates only that axis: the largest per-atom standard deviation along the axis is compared with the threshold, and the other axes are left unchanged.
+
+`Runtime::evaluate` checks in a fixed order, so a hard violation is never masked by a simultaneous soft one:
+
+1. Hard energy.
+2. Hard per-axis force.
+3. Hard total force.
+4. Out of the training domain.
+5. Soft energy.
+6. Soft per-axis force.
+7. Soft total force.
+
+The first violation decides the outcome. A hard violation is an error. Every other violation is answered by the fallback, and the result records why.
+
+The gates are wired into the MCP sandbox:
+
+```bash
+weylc mcp configs.json --neural-runtime runtime.json --neural-gates gates.weyl
+```
+
+With these flags, `configs.json` is read as a list of configurations. In the MCP JSON input `{"neural": {…, "gates": "<.weyl source>"}}`, the gates are applied before `RuntimeSpec::check`.
 
 ::: warning Not yet connected
-The runtime is a library. Molecular configurations are not yet a kind in the surface language, and the compiler's `require uncertainty … otherwise …` gate does not call it. The descriptor is two-body (radial) only, and there is no ONNX import.
+Molecular configurations are not yet a kind in the surface language. The `.weyl` file supplies only gate policies, and the configurations come from JSON. The descriptor is two-body (radial) only, and there is no ONNX import.
 :::
 
 ```bash

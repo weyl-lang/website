@@ -246,7 +246,7 @@ $$\frac{\Gamma \vdash e \Rightarrow \mathrm{Series}_{x}[v](\mathrm{Scalar}[\sigm
 
 `Est` 是唯一把截断分量清零、同时引入认知来源的规则。于是"外推值不再是定理"这一点在类型上可见。
 
-实现（`elaborate_estimate`）：结果为 `Scalar(Real) @ (0, {PadeSpread(method)}, JointEnsemble)`。**来源集合被 $\{M\}$ 覆盖，而不是与 $E$ 取并。** 如果 $e$ 本身已带认知来源，这些来源会丢失，这与定理 5 的证明思路直接冲突（见 §8.2 的 Est 丢失来源偏差）。
+实现（`elaborate_estimate`）：结果为 `Scalar(Real)`，来源集合为 $E \cup \{\mathrm{PadeSpread}(M)\}$。源级数原有的认知分量与新的 Padé 来源取并，不会被覆盖，所以链式外推保留上游来源。截断理想中只投影掉被外推的变量（`Trunc::extrapolate_var`）：多元级数在其余变量上的截断会保留下来，因此只有单变量时第一分量才是 $0$。
 
 **精确等式 ClaimEq。** `claim a = b` 要求两侧的分级都是 $\bot$，否则报 `E0330`。算符等式推迟到正规形阶段判定（`weyl-canonical`）。带误差的比较只能写成 `≈ … within k`。
 
@@ -310,18 +310,24 @@ $\lambda_{\mathrm{Weyl}}$ 将类型（只能表达约束 $\varphi$）与命题 $
 | 猜想 2（重写保持） | 若 $e \mapsto e'$ 是内核的一步重写，且 $\Gamma \vdash e \Rightarrow \tau \mathbin{@} \varepsilon$，则 $\Gamma \vdash e' \Leftarrow \tau \mathbin{@} \varepsilon$ | **未证明** | e-graph 核验器对**每一次**重写在运行时检查"正规形之差为零"并复核类型标签（[E-Graph 重写](./egraph-rewriting)）。这是运行时检查，不是定理 |
 | 猜想 3（全性） | 良类型闭程序的求值要么得到带分级的值，要么停在显式的运行时门处 | **未证明**，但由 §3.2 的结构性事实，可以预期证明是直接的 | — |
 | 猜想 4（可判定性与复杂度） | 类型检查可判定，代价对程序规模为多项式且与 $L$ 无关；某些片段存在主类型 | **可判定**对实现成立：每条规则都是有限计算，没有不动点迭代。**多项式界未证明。** 主类型问题在实现中不出现，因为没有指标变量 | — |
-| 猜想 5（Exact 无干扰） | 若 $\Gamma \vdash e \Rightarrow \tau \mathbin{@} (I, \varnothing, \mathrm{Exact})$，则 $e$ 的值不依赖任何认知来源 | **未证明**；当前实现的 Est **违反**证明思路中的前提（见 §8.2 的 Est 丢失来源偏差） | — |
+| 猜想 5（Exact 无干扰） | 若 $\Gamma \vdash e \Rightarrow \tau \mathbin{@} (I, \varnothing, \mathrm{Exact})$，则 $e$ 的值不依赖任何认知来源 | **核心片段已在 Lean 中证明**：`WeylLib.Metatheory.exact_noninterference` 覆盖精确常数、认知输入、$+$、$\times$、$\div$ 与 `Est`。完整判断仍**未证明**。 | `epiOf e = [] → eval o₁ e = eval o₂ e` |
 | 猜想 6（可容许性） | 高层构造的类型等于其展开式类型的擦除 | **未证明**；实现中做运行时部分检查（§5.9） | `check_admissible` |
 
-**Lean 形式化的状态。** 目前的**计划**是用 Lean 4 形式化指标理论的代数律、猜想 1 的 Pauli 片段、Sel 与猜想 5。目前 `weyl/lean/WeylLib/` 包含 `Boundary`、`DoubleCoset`、`Duality`、`Gauge`、`Modular`、`Ribbon`、`Scaling`、`Twisted` 八个文件，内容都是关于物理模型与标度极限收敛的引理，**没有任何关于 $\lambda_{\mathrm{Weyl}}$ 类型判断的形式化。**
+**Lean 形式化的状态。** `weyl/lean/WeylLib/Metatheory.lean`（无 `sorry`、无 `native_decide`，只用标准公理）对个别规则的**简化模型**证明了三条命题。它们证明的是规则的重述，不是完整的类型判断，与 Rust 实现之间也没有机械化的对应：
+
+1. `exact_noninterference`（猜想 5 的片段）。表达式为 `CoreExpr`（整数常数、认知输入、`add`/`mul`/`div`、`est`），综合出的来源列表为 `epiOf`，预言机把每个来源映射为一个值。若 `epiOf e = []`，则在任意两个预言机下 `eval` 的结果相同。`est s e` 记录 `s :: epiOf e`，对应上文 $E \cup \{M\}$ 的修复。
+2. `no_parity_laundering` 与 `complex_scale_breaks_t_invariance`，针对 `check_strict_add` 的宇称表。`even` 与未标注（`none`）算符相加，不能把结果洗成 `none`、从而放行之后的 `odd`。一般复标量缩放给出 `mixed`，含 $\mathcal{T}$ 的对称性会拒绝它。
+3. `herm_mul_sound`，针对 T-Mul 的厄米性表（`herm_product`）。若 $A^\dagger = s_1 A$、$B^\dagger = s_2 B$ 且 $AB = \epsilon BA$，则表给出的结果符号为 $s_1 s_2 \epsilon$。
+
+指标理论的代数律、猜想 1 的 Pauli 片段与 Sel 仍在**计划**中。其余 `WeylLib` 文件（`Boundary`、`DoubleCoset`、`Duality`、`Gauge`、`Modular`、`Ribbon`/`RibbonDefs`、`Scaling`、`Twisted`、`Topo`）是关于物理模型与标度极限的引理，以及定理参数用的抽象载体。
 
 ### 8.2 当前实现中已知的偏差
 
-此前代码审查定位的费米子对易判零（模式生成元不再按 Pauli 双特征判零）与阿贝尔荷融合（`synth_mul` 改用 `ChargeSet::fuse_pairwise` 按理论融合而非按位异或）两处偏差均已修复并由回归测试固定。目前仍残留三处涉及选择定则、外推与可容许性检查的偏差：一般表示选择定则中的不可约表示标签仍存在按名比较的路径（§5.7；自旋群与点群 $k$ 空间谐波则已按特征标表与群平均精确判定）；`Est` 在实现中用 $\{M\}$ 覆盖原有来源集合（§5.8），而非按规格取 $E \cup \{M\}$，使链式外推的结果遗漏上游来源；可容许性检查则只比对 $h$、$f$、$\mathfrak{A}$、$\sigma$ 与 $\gamma$，未涵盖 $q$ 与 $S$（§5.9）。
+此前代码审查定位的费米子对易判零（模式生成元不再按 Pauli 双特征判零）与阿贝尔荷融合（`synth_mul` 改用 `ChargeSet::fuse_pairwise` 按理论融合而非按位异或）两处偏差均已修复并由回归测试固定。`Est` 丢失来源的偏差也已修复，现在按 $E \cup \{M\}$ 取并（§5.8）。仍残留两处偏差，分别在选择定则和可容许性检查。其一，一般表示选择定则中的不可约表示标签仍存在按名比较的路径（§5.7）；自旋群与点群 $k$ 空间谐波则已按特征标表与群平均精确判定。其二，可容许性检查只比对 $h$、$f$、$\mathfrak{A}$、$\sigma$ 与 $\gamma$，未涵盖 $q$ 与 $S$（§5.9）。
 
 ### 8.3 不声称的性质
 
-$\lambda_{\mathrm{Weyl}}$ 明确不声称四项性质。一是完备性：物理上正确但被类型检查器拒绝的程序始终存在（例如厄米性在 Add 中退化为 `Gen`）。二是相的正确性：拓扑序与凝聚类型只在声明的固定点 $\theta$ 处成立，离开固定点并不自动继承。三是级数收敛：$+\,O(x^n)$ 仅是形式级数层面的陈述，不蕴含级数收敛。四是认知数值的准确度：类型只保证来源被如实记录（在 §8.2 所述 Est 丢失来源的偏差修复之后），并不保证 $\sigma$ 的数值大小本身可信。
+$\lambda_{\mathrm{Weyl}}$ 明确不声称四项性质。一是完备性：物理上正确但被类型检查器拒绝的程序始终存在（例如厄米性在 Add 中退化为 `Gen`）。二是相的正确性：拓扑序与凝聚类型只在声明的固定点 $\theta$ 处成立，离开固定点并不自动继承。三是级数收敛：$+\,O(x^n)$ 仅是形式级数层面的陈述，不蕴含级数收敛。四是认知数值的准确度：类型只保证来源被如实记录，并不保证 $\sigma$ 的数值大小本身可信。
 
 ## 9. 示例推导
 

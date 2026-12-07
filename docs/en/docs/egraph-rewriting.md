@@ -136,9 +136,9 @@ pub struct EquivalenceProof {
 }
 
 pub enum RewriteRejection {
-    UnknownRule(String),       // trace cites a rule unknown to the kernel
-    NotEquivalent(String),     // source and target differ in normal form at named word
-    TypeNotPreserved(String),  // output template lost grade/charge/Hermiticity tags
+    UnknownRule(String),                                  // trace cites a rule unknown to the kernel
+    NotEquivalent(Box<NormalFormCounterexample>),         // exact normal-form witness
+    TypeNotPreserved(Box<TypeMismatchCounterexample>),    // which invariant broke, expected vs. got
 }
 ```
 
@@ -171,6 +171,36 @@ Below is an untrusted LLM proposal submitted via `weyl-mcp` (`weyl.rewrite.propo
 ```
 
 The compiler ignores `rationale` completely and passes `before`/`after` to `verify_sir_equivalence`, returning `RewriteRejection::NotEquivalent` if the normal-form difference is non-zero or `RewriteRejection::TypeNotPreserved` if Hermiticity or grade tags fail to match.
+
+### Counterexamples on rejection (CEGAR feedback)
+
+A rejection is not just a string. `RewriteRejection::counterexample()` returns a `RewriteCounterexample` stated in terms of the original model, and `weyl.rewrite.propose` sends it back to the proposer, so the next proposal can be refined against a concrete witness:
+
+| `kind` | Payload |
+| --- | --- |
+| `normal_form_mismatch` | region class, `H0`/`V` part, canonical Pauli word (empty for the identity), expected and actual exact coefficients, and their exact difference `got − expected` (real and imaginary parts as rationals) |
+| `type_mismatch` | template, the failed check (`hermiticity`, `region`, `pauli_grade`, `geometry_or_topo`, `delta_q`), expected, got, detail |
+| `unknown_rule` | the cited rule and the full `KNOWN_RULES` list |
+
+For the proposal above, the kernel keeps the stray $i$ phase and reports it as a mismatch on one word:
+
+```json
+{
+  "status": "rejected",
+  "reason": "not equivalent: region 0, V, word Z@0,0,d Z@1,0,h",
+  "counterexample": {
+    "kind": "normal_form_mismatch",
+    "region": 0,
+    "part": "V",
+    "word": "Z@0,0,d Z@1,0,h",
+    "expected_real": "0", "expected_imag": "0",
+    "got_real": "0",      "got_imag": "1",
+    "delta_real": "0",    "delta_imag": "1"
+  }
+}
+```
+
+The witness gives the proposer information only. It cannot write anything: the templates stay unchanged, and the next candidate goes through the same check.
 
 ## Worked Example: Saturating and Certifying a Boundary Template
 

@@ -90,7 +90,7 @@ pub struct ActionEnvelope {
 }
 ```
 
-检查通过，重写被采纳；检查失败，提案被拒绝，原有模板不变。被拒绝的提案仍算作一次已执行的动作，写入日志并计入次数。
+检查通过，重写被采纳；检查失败，提案被拒绝，原有模板不变。拒绝结果附带结构化的 `counterexample`：系数不符的精确正规形字、被破坏的类型不变量，或未知的规则名（见 [E-Graph 重写](./egraph-rewriting)）。被拒绝的提案仍算作一次已执行的动作，写入日志并计入次数。
 
 ## 确定性遥测与结构化反馈（`weyl.telemetry`）
 
@@ -114,11 +114,32 @@ pub struct ActionEnvelope {
     "expected_slope": 13.0,
     "precision": "double-double",
     "size_L": 16,
-    "first_bad_order": 8
+    "first_bad_order": 8,
+    "counterexample": {
+      "kind": "ray_residual",
+      "observable": "gap",
+      "ray": ["x"],
+      "size_l": 16,
+      "height_w": 4,
+      "fit_window": [0.05, 0.2],
+      "fitted_slope": 8.9,
+      "expected_slope": 13.0,
+      "first_bad_order": 8,
+      "worst_point": { "t": 0.2, "residual": 3.1e-9, "numerical_error": 4.0e-15 }
+    }
   },
   "hints": ["terms at order 8 involve clusters of length 9 for the first time"]
 }
 ```
+
+预言机拒绝推导时，`oracle.counterexample` 给出以原问题表述的具体反例（`OracleCounterexample`，以 `kind` 区分）。与 `hints` 一样，它来自预言机，不来自 LLM：
+
+| `kind` | 预言机 | 反例内容 |
+| --- | --- | --- |
+| `coefficient_mismatch` | 闭式参考解（如自由费米子） | 可观测量、阶数、可选的跃迁距离 $\delta$、精确的 `got`、`expected` 与 `difference` |
+| `ray_residual` | ED | 可观测量、射线、$L$、$W$、拟合窗口、拟合与期望斜率、首个坏阶、残差最大的采样点 $t$ 及其残差与数值误差 |
+| `sw_block_violation` | Schrieffer–Wolff（模 $p$） | 违反的条件、出问题的单项式与阶数、块维数、Fock 态比特、素数 |
+| `sw_trace_mismatch` | Schrieffer–Wolff（模 $p$） | 权重字、幂次 $k$、阶数、块维数、射线、素数，以及两边的迹 $\mathrm{Tr}(w H^k)$、$\mathrm{Tr}(w H_{\mathrm{eff}}^k) \bmod p$ |
 
 ## 哈希链日志与字节级离线重放（`weylc replay`）
 
@@ -148,10 +169,57 @@ pub struct ReplayEntry {
 
 网络预测只能经由认知分量进入误差格：每次推理都返回 `Evaluation`，其误差等级固定为 `Err::epistemic`、来源为 `NeuralPotential { model }`，不存在任何从网络输出构造 Exact 等级的途径；委员会的方差与各成员取值则作为 `RuntimeUncertainty` 随数值一同传递。运行时同时实施置信度门控与回退：一旦委员会的能量或力离散度超过阈值，或描述符超出训练集见过的范围，`Runtime::evaluate` 即拒绝该预测。若配置了回退（`Reference`，如解析势或外部程序），则交由回退给出答案，并在结果中记录回答者与触发原因（即 `require … otherwise …` 的规则）；若未配置回退，违反阈值则直接构成硬错误。
 
-测试中用四个网络的委员会拟合 Morse 三聚体：在训练范围内被接受且足够准确；三个范围之外的分子全部交给回退，没有回退时全部被拒绝。
+测试中用四个网络的委员会拟合 Morse 三聚体。在训练范围内，预测被接受且足够准确。三个范围之外的分子全部交给回退，没有回退时全部被拒绝。
+
+### 表层 `require` 门控：硬门控、软门控与逐轴力门控
+
+门控阈值可以用 `.weyl` 表层语法书写，目标是量纲为能量或力的物理 `given` 声明：
+
+```weyl
+model neural_gate_demo
+given E : energy ± σ from neural potential demo
+given F : force ± σ from neural potential demo
+require uncertainty of E < 10⁻³ eV/atom otherwise fallback_dft
+require uncertainty of F_x < 2.5 × 10⁻⁴
+```
+
+`extract_surface_gates`（weylc/src/neural.rs）先解析并精化该文件，再把每条 `require uncertainty` 转为 `SurfaceGatePolicy`。`RuntimeSpec::apply_surface_gate` 把每条策略装入运行时的 `Gate`。两步都按失败即拒绝处理：
+
+- 源码有错误、阈值无法读取，或目标不是已声明的能量或力，都报错。门控绝不会被跳过或猜测。
+- 带单位的阈值换算到运行时声明的模型 `units`。例中 10⁻³ eV/atom 换算为 1 meV/atom。运行时未声明模型单位时报错。
+- `otherwise <action>` 必须指向运行时已配置的回退。指向别的回退，或运行时没有回退，都报错。
+
+两种写法的行为不同：
+
+- **硬门控**（不带 `otherwise` 的 `require`）。该物理量的违反就是错误，即使别的门控配置了回退也一样。
+- **软门控**（`require … otherwise <fallback>`）。违反时把该构型交给回退。
+
+同一物理量有多条 `require` 时，取最严的阈值。比较是严格的（`σ < t`），所以相等算违反，NaN 离散度也算违反。
+
+笛卡尔分量 `F_x`、`F_y`、`F_z` 通过 `F` 的声明确定量纲。它只门控该轴：取该轴上各原子标准差的最大值与阈值比较，其余轴保持不变。
+
+`Runtime::evaluate` 按固定顺序检查，因此硬违反绝不会被同时出现的软违反掩盖：
+
+1. 硬能量。
+2. 硬逐轴力。
+3. 硬总力。
+4. 超出训练域。
+5. 软能量。
+6. 软逐轴力。
+7. 软总力。
+
+第一个违反决定结果。硬违反是错误，其余违反都交由回退作答，结果中记录原因。
+
+门控已接入 MCP 沙盒：
+
+```bash
+weylc mcp configs.json --neural-runtime runtime.json --neural-gates gates.weyl
+```
+
+使用这些参数时，`configs.json` 被读作构型列表。在 MCP 的 JSON 输入 `{"neural": {…, "gates": "<.weyl 源码>"}}` 中，门控在 `RuntimeSpec::check` 之前应用。
 
 ::: warning 尚未接通的部分
-运行时目前是一个库。分子构型还不是表层语言中的种类，编译器的 `require uncertainty … otherwise …` 门控也还没有调用它。描述符只有两体（径向）项，也不支持导入 ONNX 模型。
+分子构型还不是表层语言中的种类：`.weyl` 文件只提供门控策略，构型来自 JSON。描述符只有两体（径向）项，也不支持导入 ONNX 模型。
 :::
 
 ```bash

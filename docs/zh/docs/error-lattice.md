@@ -59,7 +59,15 @@ $I \cdot J$ 这一项不能省。当 $a_0 = 0$ 或 $b_0 = 0$（例如低阶恰�
 
 $$n(ab) = \min\big(n(a) + v(b),\; n(b) + v(a)\big)$$
 
-其中 $v$ 是最低非零阶。对常数项非零的 $a$，形式逆 $a^{-1}$、$\sqrt{a}$、$\ln a$ 的截断理想与 $a$ 相同。编译器的每个 Pass 都通过 `add_err` 和 `mul_err` 计算输出标签，不手写。
+其中 $v$ 是最低非零阶。对常数项非零的 $a$，形式逆 $a^{-1}$、$\sqrt{a}$、$\ln a$ 的截断理想与 $a$ 相同。编译器的每个 Pass 都通过 `add_err`、`mul_err` 和 `div_err` 计算输出标签，不手写。
+
+### 除法
+
+除以常数项非零的量就是上面的形式逆，截断理想不变。除以正赋值的量则不同：余项向*下*平移，精度降低。单变量时 $O(x^n) / x^k = O(x^{n-k})$。对理想 $I$ 与支撑理想 $D$，记 $I \div D$ 为所有生成元 $g \in I$、$d \in D$ 的指数差 $g - d$（在 $0$ 处截止）生成的理想。取 $D = \mathrm{Supp}(b_0)$，
+
+$$\mathrm{div\_err}(a, b) = (I \div D) + (J \div D^2) \cdot \mathrm{Supp}(a_0) + (I \div D)\cdot(J \div D^2)$$
+
+中间一项是 $b$ 相对其主部的余项 $1/(b_0 + O(J)) = b_0^{-1}\,(1 + O(J \div D))$ 经 $a_0 / b_0$ 传过来的部分。$a$ 为精确零时结果为 `Exact`。认知来源总是取并 $E_a \cup E_b$，所以由估计值构造的量取逆后仍带着该估计的来源：$x_c$ 来自 dlog-Padé 拟合时，`define inv_xc ≔ 1 / x_c` 仍带 `PadeSpread`，`claim inv_xc = 1` 与 `claim x_c = 1` 一样以 `E0330` 拒绝。
 
 ### 一个双参数例子
 
@@ -137,6 +145,7 @@ pub trait ErrLattice {
 
 pub fn add_err(a: &ValueInfo, b: &ValueInfo) -> Err;
 pub fn mul_err(a: &ValueInfo, b: &ValueInfo) -> Err;
+pub fn div_err(a: &ValueInfo, b: &ValueInfo) -> Err;
 ```
 
 理论态射（`TheoryMorphism`：`Fourier`、`Gauge`、`Dual`、`SchriefferWolff`、`ScalingLimit`）通过统一的 `error_contract` 传播输入误差等级：代数精确态射（`fourier`、`gauge`、`dual`）原样保持输入等级；`SchriefferWolff` 与 `pCUT` 在保留输入 `epi` 与原有截断的前提下合入本次截断理想；`scaling_limit of M [by theorem T]` 若未引用通过 Lean 审计的收敛定理（`WeylLib.ScalingFamily.Converges`），则附加 `EpiSource::ScalingLimit` 且禁止手工剥离。

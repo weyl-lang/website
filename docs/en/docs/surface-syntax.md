@@ -31,6 +31,8 @@ Every `.weyl` file is a sequence of top-level statements introduced by 12 Englis
 Weyl strictly separates `check … for G = S₃` (exact finite-instance verification in the kernel) from `theorem for all G, K` (universal mathematical statement routed to Lean 4). The type checker never conflates passing a finite check with proving a universal theorem.
 :::
 
+A parameter `given` states its physical identity as comma-separated clauses: a dimension (compound forms such as `energy per length` work), parity (`𝒯-odd`, `𝒫-even`), vector character (`polar vector`, `pseudoscalar`), and registered indices (`valley 1`). Clauses are matched as whole tokens, never as substrings, so a word that merely contains `t-odd` does not set a parity. A clause that matches nothing is `E0101` (`unrecognized physical identity clause`); `given t : energy, bogus_modifier` is rejected and is not silently read as `energy`.
+
 ## Unicode Math Notation & ASCII Equivalents
 
 Unicode is the canonical representation, and every mathematical symbol has a LaTeX-style ASCII fallback. `weylc fmt` normalizes ASCII into Unicode and warns about confusable homoglyphs (such as Greek `ν` vs. Latin `v`).
@@ -51,7 +53,7 @@ Unicode is the canonical representation, and every mathematical symbol has a LaT
 
 Six conventions keep mathematical notation unambiguous without heavy punctuation. Juxtaposition always denotes multiplication—`J A_v B_p` is the product of three factors, while function application is restricted to identifiers declared as functions such as `ε(k)`. Index roles are resolved from `given` declarations during type-directed elaboration rather than guessed lexically, distinguishing component indices like `x` in `σˣ_l` from exponents like `2` in `x²`. Sums and products (`Σ` and `∏`) follow blackboard convention by binding tighter than `+`/`−` and looser than juxtaposition, so their body extends to the next top-level `+` or `−`.
 
-Index binding and brackets follow equally strict rules. Einstein summation applies only to repeated component indices such as `S^a_i S^a_j`; repeating an unbound lattice or momentum index triggers `E0210` so accidentally dropped sums do not slip through. Free indices are universally quantified over their enclosing definition, as with `v` in `define A_v ≔ … for v ∈ vertices(Λ)`. Finally, anticommutators never use braces: `[A, B]₊` denotes the anticommutator, leaving `{1, e}` unambiguously for sets and subgroups.
+Index binding and brackets follow equally strict rules. Einstein summation applies only to repeated component indices such as `S^a_i S^a_j`; repeating an unbound lattice or momentum index triggers `E0210` so accidentally dropped sums do not slip through. A `Σ` binder may not reuse the name of a declared `given` either: after `given a : length`, writing `Σ_a σˣ_a` is `E0210`, not a silent shadowing of the parameter. Free indices are universally quantified over their enclosing definition, as with `v` in `define A_v ≔ … for v ∈ vertices(Λ)`. Finally, anticommutators never use braces: `[A, B]₊` denotes the anticommutator, leaving `{1, e}` unambiguously for sets and subgroups.
 
 ## Lattices, Hilbert Spaces & Operator Algebra
 
@@ -146,6 +148,8 @@ define 𝒟  ≔ condense {1, e₁e₂} in D(ℤ₂) ⊠ D(ℤ₂)            --
 define ∂  ≔ boundary terms of TC at ∂Λ condensing {1, e}   -- synthesizes rough boundary terms
 claim  dual of (R + x S) under KW(∂Λ) = S + x R            -- Kramers–Wannier self-duality
 ```
+
+Combinator expansion is hygienic. The binders that an expansion introduces (such as the vertex variable in the Gauss-law terms of `gauge ℤ₂`) are picked to avoid every user-declared name (`v` becomes `v1` when `v` is taken). So `gauge ℤ₂ in (J · paramagnet on vertices(Λ)) with flux energy J` elaborates cleanly even in a file that declares `given v : real number`.
 
 ## Types as Physical Rules
 

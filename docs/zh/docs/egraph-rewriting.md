@@ -136,9 +136,9 @@ pub struct EquivalenceProof {
 }
 
 pub enum RewriteRejection {
-    UnknownRule(String),       // 轨迹引用了内核未知的规则名
-    NotEquivalent(String),     // 源模型与目标模型在规范形下存在差异字
-    TypeNotPreserved(String),  // 输出模板的类型标签（分次/荷/厄米性）未保持
+    UnknownRule(String),                                  // 轨迹引用了内核未知的规则名
+    NotEquivalent(Box<NormalFormCounterexample>),         // 精确的正规形反例
+    TypeNotPreserved(Box<TypeMismatchCounterexample>),    // 哪条不变量被破坏、期望值与实际值
 }
 ```
 
@@ -171,6 +171,36 @@ pub struct NormalKey {
 ```
 
 编译器忽略 `rationale` 文本，仅把 `before`/`after` 交由 `verify_sir_equivalence` 做精确正规形比对；若差不为零则返回 `RewriteRejection::NotEquivalent`，若破坏厄米性或分次标签则返回 `RewriteRejection::TypeNotPreserved`。
+
+### 拒绝时的反例（CEGAR 反馈）
+
+拒绝不只是一句字符串。`RewriteRejection::counterexample()` 返回以原模型表述的 `RewriteCounterexample`，`weyl.rewrite.propose` 把它回传给提案方，下一次提案可以针对具体反例修正：
+
+| `kind` | 内容 |
+| --- | --- |
+| `normal_form_mismatch` | 区域类、`H0`/`V` 部分、规范 Pauli 字（单位算符为空串）、期望与实际的精确系数，以及精确差 `got − expected`（实部、虚部均为有理数） |
+| `type_mismatch` | 模板、失败的检查（`hermiticity`、`region`、`pauli_grade`、`geometry_or_topo`、`delta_q`）、期望值、实际值、说明 |
+| `unknown_rule` | 被引用的规则名与完整的 `KNOWN_RULES` 列表 |
+
+对上面的提案，内核保留了多出来的 $i$ 相位，并把它报告为某个字上的系数不符：
+
+```json
+{
+  "status": "rejected",
+  "reason": "not equivalent: region 0, V, word Z@0,0,d Z@1,0,h",
+  "counterexample": {
+    "kind": "normal_form_mismatch",
+    "region": 0,
+    "part": "V",
+    "word": "Z@0,0,d Z@1,0,h",
+    "expected_real": "0", "expected_imag": "0",
+    "got_real": "0",      "got_imag": "1",
+    "delta_real": "0",    "delta_imag": "1"
+  }
+}
+```
+
+反例只给提案方提供信息，不能写入任何东西：模板保持不变，下一个候选仍走同一套检查。
 
 ## 端到端示例：SIR 模板饱和与认证
 

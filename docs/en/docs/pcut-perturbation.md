@@ -33,6 +33,8 @@ expand H_eff ≔ pCUT of H around H₀
        in the sector where every conserved A_v, B_p equals +1
 ```
 
+`expand … of H around H₀` fixes the split: $V = H - H_0$, computed term by term. Terms are matched by their canonical operator and summation domain, not by how they are written. So `define H ≔ H₀ + V`, a single expanded sum, and a sum that repeats `Z` in both places all give the same split. An $H_0$ term absent from $H$ enters $V$ with the opposite sign. A coefficient that is not a polynomial in the parameters (such as `Z / J` or `cos(θ) Z`) is never rounded to $\pm 1$. It gets a distinct symbolic placeholder, so downstream evaluators fail closed instead of using the wrong coupling. Mixed Pauli grades and products containing sums must be expanded first; they are not silently lowered as identity terms. A file may hold several `expand` declarations. Each one is lowered to its own `SirModel` (`lower_sir_for_expand`), so the second expansion is never evaluated against the first one's $H_0$/$V$ split.
+
 At compile time, rule `T-Pcut` checks three invariants without constructing any Hilbert-space matrix. First, it verifies mutual commutation across $H_0$ by checking every pair of templates with $O(C \cdot T_0^2 \cdot R^d)$ symplectic tests, emitting `E0413` on any violation. Second, it establishes a provable common energy quantum: each $H_0$ term squares to $1$ with an integer weight, fixing $\varepsilon_0 = 2$ and $Q = N_m + J N_e$. Third, it derives a finite $T_n$ decomposition directly from the flip masks, which determine the allowed $\Delta Q$ sets: $\sigma^x_{d_i} \mapsto \{-2, 0, +2\}$, $\sigma^z_{d_i} \mapsto \{-J, +J\}$, and $\sigma^z_{h_i} \mapsto \{-2J, 0, +2J\}$. Integer weights are an implementation restriction: commensurable rational weights (e.g. $J = 3/2$, quantum $\varepsilon_0 = 1$) also admit a common quantum, but `T-Pcut` does not accept them yet.
 
 Changing `J` to a continuous symbol immediately fails type checking:
@@ -119,6 +121,8 @@ compare H_eff with exact spectrum
 ```
 
 The static premises (rule `T-SW`) are that the lattice is a finite cluster, that $H_0$ has numeric coefficients after the `units` declaration (so that every energy denominator is a rational number), that $V$ is linear in each small parameter, and that both are Hermitian and of even fermion parity. A symbolic $H_0$ scale or an infinite lattice is rejected with `E0412`, a non-Hermitian perturbation with `E0301`.
+
+On the cluster, a sum `Σ_i` ranges over the cluster's sites $1..N$ when its domain is the binder itself or a site set of the declared lattice, such as `sites(Λ)`. It may also name the sites explicitly: a range `1..3` or `1..=3`, with or without braces, a single site `2`, or a list `{1, 3}`. Any other domain stops the expansion with an error. It is never treated as the whole cluster.
 
 `weyl-series::sw` then works on normal-ordered fermion polynomials over $\mathbb{Q}(i)$. Every perturbation is split into components of definite energy transfer under $\mathrm{ad}_{H_0}$, using the minimal polynomial of $\mathrm{ad}_{H_0}$ on the Krylov space of the operator, so the spectrum of $H_0$ need not be equidistant and several small parameters are expanded jointly, with the remainder tracked as a monomial ideal. The generator at each order is $S = \sum_{m \neq 0} W_m / m$ and the effective Hamiltonian is the $m = 0$ part.
 

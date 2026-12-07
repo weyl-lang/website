@@ -111,13 +111,34 @@ In *instance mode* (`weyl-topo::fusion`), the same diagrams are evaluated exactl
 
 ### $\lambda_{\mathrm{Weyl}}$ Metatheory <Badge type="warning" text="Draft" />
 
-`weyl-lean` is also planned to formalize several core metatheoretic statements about the type system in Lean 4 rather than relying solely on paper proofs. **Currently `weyl/lean/WeylLib/` contains only lemmas about physical models and no formalization of $\lambda_{\mathrm{Weyl}}$ typing judgments** (see [Type System](./type-theory) §8):
+`weyl-lean` is also used to formalize core metatheoretic statements about the type system in Lean 4, so that they do not rest on paper proofs alone. A first step is in place. `weyl/lean/WeylLib/Metatheory.lean` (no `sorry`, no `native_decide`, standard axioms only) proves three statements about **simplified models** of individual typing rules. These are not proofs about the full typing judgement, and nothing mechanically ties the models to the Rust rules (see [Type System](./type-theory) §8):
+
+```lean
+-- Theorem 5 fragment: empty static epistemic grade ⇒ independent of every oracle
+theorem exact_noninterference (e : CoreExpr) (o₁ o₂ : EpiSrc → Int)
+    (h : epiOf e = []) : eval o₁ e = eval o₂ e
+-- check_strict_add: `even ⊕ none` cannot be laundered into something `odd` may join
+theorem no_parity_laundering :
+    ∀ ab, addParity (some .even) none = some ab → addParity ab (some .odd) = none
+-- T-Scale: a general complex scalar makes 𝒯-parity `mixed`, which 𝒯-invariance rejects
+theorem complex_scale_breaks_t_invariance (p : Option Parity) :
+    tInvariant (scaleComplexParity p) = false
+-- T-Mul: A† = s₁A, B† = s₂B, AB = εBA ⇒ herm_product has sign s₁s₂ε
+theorem herm_mul_sound (h₁ h₂ : Herm) (eps : Sign) (s₁ s₂ : Sign)
+    (hs₁ : hermSign h₁ = some s₁) (hs₂ : hermSign h₂ = some s₂) :
+    hermSign (hermProduct h₁ h₂ eps) = some (s₁.mul (s₂.mul eps))
+```
+
+`CoreExpr` has integer constants, epistemic inputs, `add`/`mul`/`div` and `est`. Because `est s e` records `s :: epiOf e`, the model also covers the source join $E \cup \{M\}$ of the `Est` rule. Two other files were added. `Topo.lean` declares abstract `FusionCategory` and `ModularCategory` classes and a `LagrangianAlgebra` structure; they serve only as carriers for theorem parameters and have no axioms of their own. `RibbonDefs.lean` holds the ribbon-algebra definitions (`basis`, `mul`, `S`, `T`, `vacuum`, `boundary`), split out of `Ribbon.lean` so that files needing only the definitions do not import the lemmas.
+
+The remaining targets:
 
 | Planned Target | Current Status | Planned Approach & Rationale |
 | :--- | :--- | :--- |
 | Index theory laws (bicharacters, ideal lattice $\oplus / \circledast$, $R(G)$) | Not started | Intended to instantiate existing Mathlib structures |
-| Conjecture 1 (Pauli & Majorana fragment + region-class lemma) | Not started | Covering `Gen`, `Mul`, `Add`, `Sum`, `Sub` |
-| Selection rule `Sel` & Conjecture 5 (Exact non-interference) | Not started | Character orthogonality + logical-relations proof |
+| Conjecture 1 (Pauli & Majorana fragment + region-class lemma) | Partial: Hermiticity table of `Mul` (`herm_mul_sound`) and the strict-parity table of `Add` (`no_parity_laundering`) | Covering `Gen`, `Mul`, `Add`, `Sum`, `Sub` |
+| Conjecture 5 (Exact non-interference) | **Core fragment proven** (`exact_noninterference`, including `Div` and `Est`) | Extend from `CoreExpr` to the full graded judgement via a logical-relations proof |
+| Selection rule `Sel` | Not started | Character orthogonality |
 | Conjecture 2 (Built-in kernel rewrite preservation) | Not started | One Lean lemma per built-in rewrite rule; currently checked at run time |
 | pCUT `Expand` flow convergence | Cited axiom | Cross-checked on Stage A exact 14th-order oracle |
 | Surface parser & elaborator | Out of scope | Elaborated core terms are re-typechecked to keep the TCB small |
@@ -126,7 +147,21 @@ In *instance mode* (`weyl-topo::fusion`), the same diagrams are evaluated exactl
 
 Whether tactics originate from the built-in portfolio or an LLM proposer, **a proposer’s output never becomes a conclusion on its own**. `Sandbox::check` enforces three strict invariants. First, a fresh Lean 4 process verifies the complete `.lean` artifact from scratch to eliminate any stale interactive state. Second, `#print axioms <theorem_name>` is appended and parsed by `lean::foreign_axioms`, permitting only standard Lean axioms (`propext`, `Classical.choice`, `Quot.sound`) alongside explicitly declared `axiom cite(...)` entries. Third, all escape hatches are forbidden: both `sorry` and `native_decide` are rejected, since `native_decide` would pull the Lean compiler and runtime back into the TCB.
 
-Certified proofs are cached by `(theorem_ast_hash, weyl_lib_rev, mathlib_rev)`. Lean and Mathlib versions are pinned, and nightly CI re-verifies every built-in theorem from scratch.
+Results are cached under `.lake/weyl-proof-cache/` (override with `WEYL_LEAN_CACHE`, disable with `WEYL_LEAN_NO_CACHE=1`). The key is the SHA-256 of the generated source, the check mode and a library fingerprint. The fingerprint always contains `lean-toolchain`, `lakefile.toml` and `lake-manifest.json`. Which library files it adds depends on the imports:
+
+- If the source imports specific `WeylLib.<Mod>` modules, the fingerprint covers only their transitive `WeylLib` import closure: each module's `.lean` file and its `.olean.hash`. Editing an unrelated module such as `WeylLib/Scaling.lean` therefore does not invalidate the cache, but editing a transitive dependency does.
+- If the source imports the umbrella `WeylLib`, or no `WeylLib` module at all, every `WeylLib` file is hashed.
+
+The `lake env` resolution (the `lean` binary, `LEAN_PATH` and `LEAN_SRC_PATH`) is computed once per project and reused. Later checks call `lean` directly instead of spawning `lake` to re-parse the manifests. If the resolution fails, checks fall back to `lake env lean`. A Lean run that exits unsuccessfully without diagnostics is reported as an error, never as a closed goal.
+
+`verify_batch` puts independent generated files with identical imports into one Lean process. Each file is wrapped in a namespace unique to the batch, of the form `WeylBatch_<pid>_<seq>_<i>`, so a file cannot name declarations from another file in the same batch. A file is checked alone in two cases:
+
+- It uses a command whose effect outlives `namespace … end`. These are `attribute`, `macro`, `syntax`, `notation` and the other mixfix commands, `elab`, `initialize`, `export`, `unif_hint`, `set_option`, `declare_syntax_cat` and `register_simp_attr`.
+- It mentions `WeylBatch` or `_root_`.
+
+A batch counts only if every theorem in it passes the full audit. Otherwise each file is re-checked alone. Messages that belong to sibling namespaces are dropped, so each file gets only its own diagnostics.
+
+Lean and Mathlib versions are pinned, and nightly CI re-verifies every built-in theorem from scratch.
 
 ## End-to-End Example: Lowering `.weyl` to Lean 4
 

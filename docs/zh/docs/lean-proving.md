@@ -111,13 +111,34 @@ theorem false_unit: REFUTED: the two sides differ in the model electric
 
 ### $\lambda_{\mathrm{Weyl}}$ 元理论核验 <Badge type="warning" text="设计稿" />
 
-按规划，`weyl-lean` 还将用于在 Lean 4 中形式化类型系统的若干核心元理论陈述，而非仅依赖人工纸面证明。**当前 `weyl/lean/WeylLib/` 只包含物理模型的引理，尚未包含任何关于 $\lambda_{\mathrm{Weyl}}$ 类型判断的形式化**（详见 [类型系统](./type-theory) §8）：
+`weyl-lean` 也用于在 Lean 4 中形式化类型系统的核心元理论陈述，使其不只依赖纸面证明。第一步已经完成：`weyl/lean/WeylLib/Metatheory.lean`（无 `sorry`、无 `native_decide`，只用标准公理）对个别类型规则的**简化模型**证明了三条命题。它们不是关于完整类型判断的证明，模型与 Rust 规则之间也没有机械化的对应（详见 [类型系统](./type-theory) §8）：
+
+```lean
+-- 定理 5 片段：静态认知分级为空 ⇒ 与任何预言机无关
+theorem exact_noninterference (e : CoreExpr) (o₁ o₂ : EpiSrc → Int)
+    (h : epiOf e = []) : eval o₁ e = eval o₂ e
+-- check_strict_add：`even ⊕ none` 不能被洗成可与 `odd` 相加的结果
+theorem no_parity_laundering :
+    ∀ ab, addParity (some .even) none = some ab → addParity ab (some .odd) = none
+-- T-Scale：一般复标量使 𝒯 宇称变为 `mixed`，被 𝒯 不变性拒绝
+theorem complex_scale_breaks_t_invariance (p : Option Parity) :
+    tInvariant (scaleComplexParity p) = false
+-- T-Mul：A† = s₁A，B† = s₂B，AB = εBA ⇒ herm_product 的符号为 s₁s₂ε
+theorem herm_mul_sound (h₁ h₂ : Herm) (eps : Sign) (s₁ s₂ : Sign)
+    (hs₁ : hermSign h₁ = some s₁) (hs₂ : hermSign h₂ = some s₂) :
+    hermSign (hermProduct h₁ h₂ eps) = some (s₁.mul (s₂.mul eps))
+```
+
+`CoreExpr` 包含整数常数、认知输入、`add`/`mul`/`div` 与 `est`。由于 `est s e` 记录 `s :: epiOf e`，模型也涵盖了 `Est` 规则的来源取并 $E \cup \{M\}$。另外新增了两个文件。`Topo.lean` 声明抽象的 `FusionCategory`、`ModularCategory` 类与 `LagrangianAlgebra` 结构，它们只作为定理参数的载体，本身不带公理。`RibbonDefs.lean` 存放从 `Ribbon.lean` 拆出的 ribbon 代数定义（`basis`、`mul`、`S`、`T`、`vacuum`、`boundary`），只需定义的文件因此不必导入引理。
+
+其余目标如下：
 
 | 规划目标 | 当前状态 | 规划思路与说明 |
 | :--- | :--- | :--- |
 | 指标理论代数律（双特征、理想格 $\oplus / \circledast$、表示环） | 尚未开始 | 计划复用 Mathlib 已有代数结构 |
-| 猜想 1（Pauli 与 Majorana 片段 + 区域类引理） | 尚未开始 | 覆盖 `Gen`、`Mul`、`Add`、`Sum`、`Sub` |
-| 选择定则 `Sel` 与猜想 5（Exact 无干扰性） | 尚未开始 | 特征标正交性 + 信息流逻辑关系 |
+| 猜想 1（Pauli 与 Majorana 片段 + 区域类引理） | 部分完成：`Mul` 的厄米性表（`herm_mul_sound`）与 `Add` 的严格宇称表（`no_parity_laundering`） | 覆盖 `Gen`、`Mul`、`Add`、`Sum`、`Sub` |
+| 猜想 5（Exact 无干扰性） | **核心片段已证明**（`exact_noninterference`，含 `Div` 与 `Est`） | 借助逻辑关系证明，从 `CoreExpr` 推广到完整的分级判断 |
+| 选择定则 `Sel` | 尚未开始 | 特征标正交性 |
 | 猜想 2（内核内置重写规则保持性） | 尚未开始 | 计划为每条内置重写规则配独立 Lean 引理；目前靠运行时核验 |
 | pCUT `Expand` 截断收敛性 | 暂作引用公理 | 由 Stage A 14 阶精确裁判在实例上持续互检 |
 | 表层语法解析与精化器 | 不纳入形式化 | 精化后重跑核心类型检查器，尽量缩小可信计算基 |
@@ -126,7 +147,21 @@ theorem false_unit: REFUTED: the two sides differ in the model electric
 
 无论证明来自内置策略组合还是 LLM 沙盒，**提议者的输出永远不能直接成为结论**。`Sandbox::check` 为此设置了三道硬性门控。首先是独立全文件复核：所有候选证明必须在全新的干净 Lean 4 进程中编译完整 `.lean` 文件，以排除交互式状态残留或环境污染。其次是零漏洞公理审计：系统自动附加 `#print axioms <theorem_name>` 并调用 `lean::foreign_axioms` 检查依赖集合，仅放行 Lean 标准公理（`propext`、`Classical.choice`、`Quot.sound`）以及用户显式声明的 `axiom cite(...)`。最后是严格禁用逃生门，显式禁止 `sorry` 与 `native_decide`——因为后者会将 Lean 编译器与运行时重新拉回信任基，违背 Weyl 的小可信核心原则。
 
-通过核验的证明证书按 `(theorem_ast_hash, weyl_lib_rev, mathlib_rev)` 缓存到本地与 CI 工件中；Mathlib 与 Lean 工具链版本严格锁定，CI 夜间任务全量重检所有内置定理以防止静默退化。
+结果缓存在 `.lake/weyl-proof-cache/`（可用 `WEYL_LEAN_CACHE` 改路径，`WEYL_LEAN_NO_CACHE=1` 关闭）。缓存键是生成源码、检查模式与库指纹三者的 SHA-256。指纹总是包含 `lean-toolchain`、`lakefile.toml` 与 `lake-manifest.json`，再按导入情况加入库文件：
+
+- 源码导入具体的 `WeylLib.<Mod>` 模块时，只纳入这些模块的传递 `WeylLib` 导入闭包，即每个模块的 `.lean` 文件及其 `.olean.hash`。因此修改无关模块（例如 `WeylLib/Scaling.lean`）不会使缓存失效，修改传递依赖则会。
+- 源码导入总模块 `WeylLib`，或根本不导入 `WeylLib` 模块时，对全部 `WeylLib` 文件求哈希。
+
+`lake env` 的解析结果（`lean` 可执行文件、`LEAN_PATH` 与 `LEAN_SRC_PATH`）每个项目只算一次并复用，之后的检查直接调用 `lean`，不再启动 `lake` 重新解析清单。解析失败时回退到 `lake env lean`。Lean 非正常退出且没有任何诊断时，结果报告为错误，绝不当作目标已闭合。
+
+`verify_batch` 把导入相同、彼此独立的生成文件放进同一个 Lean 进程。每个文件包在本批次唯一的命名空间中，形如 `WeylBatch_<pid>_<seq>_<i>`，因此不能引用同批其他文件的声明。以下两种文件单独检查：
+
+- 使用了作用范围越过 `namespace … end` 的命令，即 `attribute`、`macro`、`syntax`、`notation` 等 mixfix 命令、`elab`、`initialize`、`export`、`unif_hint`、`set_option`、`declare_syntax_cat` 与 `register_simp_attr`。
+- 文本中出现 `WeylBatch` 或 `_root_`。
+
+只有批内每个定理都通过完整审计，批次结果才算数，否则逐个文件重检。属于兄弟命名空间的消息会被过滤，每个文件只拿到自己的诊断。
+
+Mathlib 与 Lean 工具链版本严格锁定，CI 夜间任务全量重检所有内置定理，防止静默退化。
 
 ## 端到端示例：从 `.weyl` 到 Lean 4 认证
 
