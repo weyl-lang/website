@@ -98,6 +98,19 @@ Weyl 提供五个正交的高层组合子，同时作用于哈密顿量模型与
 | `condense 𝒜 in 𝒞` | 任意子凝聚 $\mathcal{C} \to \mathcal{C}_{\mathcal{A}}^{\mathrm{loc}}$ | 退禁闭商范畴 | $\mathcal{A}$ 为可凝聚玻色代数 |
 | `dual of M under D` | 键代数同构（如 KW、$e \leftrightarrow m$） | 按同构逐项映射正规形 | $M$ 的每一项都在 $\mathrm{dom}(D)$ 内 |
 
+`dual of … under D` 有两条类型规则。操作数是含体项的模型时（如环面上的 `dual of TC under EM(Λ)`）使用 **Dual**：结果仍是 `Model`，其拓扑序与固定点由 $D$ 映射。操作数是 $D$ 键代数中的一般元素时（如 `KW(∂Λ)` 下的边界链 `R + x S`）使用 **Dual-Op**：结果是对偶后的 `Op`，不声称固定点拓扑序，也不登记为模型。两条规则都要求每一项落在 $\mathrm{dom}(D)$ 内，展开式也都按定理 6 与规则结论复核。`dual of (R + x S) under KW(∂Λ) = S + x R` 这类自对偶命题是 Exact 层的等式，由 ClaimEq 判定。
+
+除内置的 `KW(∂Λ)` 与 `EM(Λ)` 外，可以列出生成元及其像来声明对偶 $\mathrm{Duality}(\mathfrak{B} \to \mathfrak{B}')$：
+
+```weyl
+define P_i ≔ σᶻ_{d_i} σᶻ_{h_i} σᶻ_{d_{i+1}}  for i ∈ cells(∂Λ)
+define K   ≔ duality P_i ↦ σˣ_{d_{i+1}}, σˣ_{d_i} ↦ P_i  for i ∈ cells(∂Λ)
+define Hd  ≔ dual of (Σ_i P_i + x Σ_i σˣ_{d_i}) under K
+claim  Hd = Σ_i σˣ_{d_i} + x Σ_i P_i
+```
+
+每个生成元和像都是单个 Pauli 串，$\mathfrak{B}$ 由生成元在指标域上的全部平移生成。精化器检查 `K` 是同构：保持厄米性，像不能是恒等算符；任意两个生成元在任意相对平移下的对易或反对易关系须与像一致；局域乘法关系（平移窗口上的 $\mathbb{F}_2$ 核）须相同且相位相等。任一条不满足就报错并指出具体的生成元对，例如 `P_i ↦ σˣ_{d_i}` 会报告 `P_i` 与 `σˣ_{d_{i-1}}` 对易而它们的像反对易。用户声明的对偶不声明它对拓扑序的作用，所以 `dual of … under K` 一律按 **Dual-Op** 得出结论；操作数的每一项须在平移意义下匹配某个生成元。
+
 ### 示例：不手写星与格面的 $\mathbb{Z}_2$ Toric Code 构造
 
 在 `examples/toric_gauge_combinators.weyl` 中，带粗糙与光滑边界项的 $\mathbb{Z}_2$ Toric Code 柱面只需六行即可构造，并且由内核按正规形证明它与逐项手写的微观哈密顿量严格相等：
