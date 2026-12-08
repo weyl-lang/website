@@ -79,7 +79,7 @@ $$a = x + O(x^4, \kappa_1^2), \qquad b = \kappa_1 + O(x^3, \kappa_1^3)$$
 
 ### 展开与外推的类型规则
 
-`expand` 引入截断理想，`estimate` 把级数变成一个数，同时清空截断分量、把所用方法 $M$ 记进来源集合。下式中 $\varepsilon \oplus (I, \varnothing)$ 即按 `add_err` 合并两个标签：
+`expand` 引入截断理想，`estimate` 将单变量级数变为数值，同时在静态与运行时截断标签中投影掉被外推的变量，并把所用方法 $M$ 记进来源集合。当 `estimate … at J = …, κ₁ = …` 在非零 $\kappa$ 处对多参数总阶级数切片时，切片保留每个非零 $\kappa$ 的总阶截断余项（不退化为纯 `Box{x: N}`）并附加 `TruncationAt` 来源，随后外推再加入 `PadeSpread`。下式中 $\varepsilon \oplus (I, \varnothing)$ 即按 `add_err` 合并两个标签：
 
 $$\frac{\Gamma \vdash H_0 \Leftarrow \{v : \mathrm{Op}[\ldots; \mathrm{Herm}; \ldots] \mid \mathrm{Pcut}(v)\} \mathbin{@} \bot \quad \Gamma \vdash V \Rightarrow \mathrm{Op}[\ldots; \mathrm{Herm}; S] \mathbin{@} \varepsilon \quad \Phi \models \mathrm{val}_{\vec x}(V) \ge 1}{\Gamma \vdash \mathrm{expand}_{\mathrm{pCUT}}(H_0; V; I) \Rightarrow \mathrm{Series}_{\vec x}[0](\{v \mid [v, Q] = 0\}) \mathbin{@} \varepsilon \oplus (I, \varnothing)}\;(\textsc{Expand})$$
 
@@ -91,7 +91,8 @@ $$\frac{\Gamma \vdash e \Rightarrow \mathrm{Series}_x[v](\mathrm{Scalar}[d; p]) 
 
 | 来源 | 含义 |
 | --- | --- |
-| `PadeSpread{family}` | dlog-Padé 外推，误差取同族不同 $[L/M]$ 近似的离散度。即使离散度恰好为 0，来源标签也保留 |
+| `PadeSpread{family}` | dlog-Padé 外推，误差取同族不同 $[L/M]$ 近似的离散度。即使离散度恰好为 0，来源标签也保留；离散度仅作诊断，不满足 `require uncertainty` 门控 |
+| `TruncationAt{var, order}` | 多参数总阶级数在非零小参数处的定点切片，记录被截断的变量与阶数 |
 | `MonteCarlo{samples}` | 采样统计误差 |
 | `NeuralPotential{model}` | 神经网络代理模型的预测 |
 | `External(name)` | 外部程序给出的结果，例如代理模型失效后的回退求解器 |

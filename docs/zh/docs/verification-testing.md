@@ -18,7 +18,7 @@ Weyl 的可信计算基（TCB）围绕“**小可信核心 + 独立裁判 + 确�
 | **L2 前端与类型** | 解析器模糊测试、诊断快照、每条 T-规则的正反例、类型器稠密矩阵差分 | `cargo-fuzz`、`insta`、$\le 10$ 比特随机程序 | 每个 PR |
 | **L3 差分内核** | `weyl-cas` 归并排序 vs 朴素哈希表；溢写 vs 纯内存；$1/4/64$ 线程字节一致 | 自研差分测试驱动 | 每个 PR（小规模） |
 | **L4 物理金标准** | Stage A 自由费米子 14 阶零容差比对；pCUT 低阶文献系数；$D(\mathbb{Z}_2)$ 模数据 | 规范化文本金标准 + SHA-256 哈希 | 夜间 |
-| **L5 裁判与定理闭环** | Stage B 双双精度 ED 残差斜率；`weylc run` 端到端；Lean 4 全量定理复核 | `weyl-oracle`、`weyl-lean` | 夜间 / 发版 |
+| **L5 裁判与定理闭环** | Stage B 双双精度 ED 残差斜率与 QuSpin `user_basis` 交叉复核；`weylc run` 端到端；Lean 4 全量定理复核 | `weyl-oracle`、`weyl-lean` | 夜间 / 发版 |
 
 ## 静态类型检查与前端测试（L2）
 

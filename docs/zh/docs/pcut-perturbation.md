@@ -186,6 +186,18 @@ $$D(x) = \frac{d}{dx} \ln \Delta(x) = \frac{-z\nu}{x - x_c} + \text{解析项} \
 | $[5/4]$ | $1$（约去 gcd 后） | $1$（约去 gcd 后） | 与 $[4/5]$ 配对衡量 `PadeSpread` |
 | $[3/6]$ | $1$（约去 gcd 后） | $1$（约去 gcd 后） | 纳入前检测并剔除 Froissart 偶极 |
 
+### 固定 $\kappa$ 的 Stage B 临界估计（`total_order_slice`）
+
+对于多参数 Stage B 展开，`estimate` 支持带定点子句 `at J = …, κ₁ = …, κ₂ = …` 的写法：`weyl_series::total_order_slice` 在固定的正整数 $J$ 与精确有理数小参数处对 $\Delta$ 的总阶多参数级数表作精确切片，再对得到的单变量 $x$ 级数执行 dlog-Padé 外推：
+
+```weyl
+estimate (x_c, zν) from Δ at J = 1, κ₁ = 1/100, κ₂ = 1/200 by dlog-Padé in x
+require uncertainty of x_c at J = 1, κ₁ = 1/100, κ₂ = 1/200 < 10⁻³
+        otherwise expand to higher order
+```
+
+外推结果绑定在规范化的点限定名下（例如 `x_c @ J = 1, κ₁ = 1/100, κ₂ = 1/200`，与赋值顺序无关，并接受 Unicode 负号 `−`），并在管线报告、CLI 与 MCP JSON 输出中以 `critical_slices` 字段呈现（为空时省略）。在 $\kappa_1 = \kappa_2 = 0$ 处，切片会被核验为与 Stage A 精确一致；在任意非零 $\kappa$ 处，切片会保留每个非零 $\kappa$ 的总阶截断余项（绝不退化为纯 `Box{x: N}`）并附加 `TruncationAt` 认知来源，外推再叠加 `PadeSpread`。由于 `PadeSpread` 仅作诊断而非认证误差界，它无法通过不确定度门控；触发高阶回退时会同时提高显式 `alt_order` 与 `order`。切片估计不宣称 $J \to \infty$ 极限。
+
 ### 误差标签（`Trunc × EpiKind`）与 `require` 检查
 
 Weyl 中每个标量与级数都携带静态误差分级 `Err = (Trunc, EpiKind)`（`weyl-types`）：

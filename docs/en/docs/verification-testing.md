@@ -18,7 +18,7 @@ The first three layers run on every Pull Request for fast feedback; the top two 
 | **L2 Frontend & Types** | Parser fuzzing, diagnostic snapshots, positive/negative T-rule tests, type-checker matrix oracle | `cargo-fuzz`, `insta`, random programs ($\le 10$ qubits) | Every PR |
 | **L3 Differential Kernel** | `weyl-cas` sort-merge vs naive hash table; spill vs RAM; $1/4/64$-thread byte equality | Custom differential driver | Every PR (small scale) |
 | **L4 Physical Gold Standards** | Stage A free-fermion exact comparison to order 14; literature pCUT tables; $D(\mathbb{Z}_2)$ modular data | Canonical text + SHA-256 hashes | Nightly |
-| **L5 Oracles & Theorems** | Stage B double-double ED residual slopes; end-to-end `weylc run`; Lean 4 proof re-checking | `weyl-oracle`, `weyl-lean` | Nightly / Release |
+| **L5 Oracles & Theorems** | Stage B double-double ED residual slopes & QuSpin `user_basis` cross-checks; end-to-end `weylc run`; Lean 4 proof re-checking | `weyl-oracle`, `weyl-lean` | Nightly / Release |
 
 ## Static Type Checking and Frontend Testing (L2)
 

@@ -85,7 +85,7 @@ Field:          [len=56] [mono=12] [flags=0] [coeff: [u64;4]] [mono: 12 bytes] [
 
 ### 排序、合并与 NVMe 外存归并流水线
 
-`SortingSink` 分阶段将无序项流归约为规范有序流。新生成的项首先顺序追加至定长缓冲区（`DEFAULT_BUFFER_BYTES = 256 MiB`），以获得近乎理想的顺序写带宽；缓冲区填满后，引擎以 `(mono, flags & FLAG_IMAGINARY)` 为键执行就地高位优先（MSD）基数排序（最大递归深度 `MAX_RADIX_DEPTH = 64`，当桶大小 $\le$ `SMALL_BUCKET = 48` 时退化为比较排序），随即单趟扫描合并相邻同类项的系数向量并丢弃全零项。若有序 run 总量超出 `MemBudget`，已归约的 run 会顺序溢写至 `SpillDir` 指定的 NVMe 目录，待 `SortingSink::finish` 阶段再由扇入 `FAN_IN = 256` 的 **$k$ 路败者树（Loser Tree）** 统一流式归并所有内存与磁盘 run，并在归并瞬间即时合并跨 run 的同类项。
+`SortingSink` 分阶段将无序项流归约为规范有序流。新生成的项首先顺序追加至定长缓冲区（`DEFAULT_BUFFER_BYTES = 256 MiB`），以获得近乎理想的顺序写带宽；缓冲区填满后，引擎以 `(mono, flags & FLAG_IMAGINARY)` 为键，基于内联 8 字节键前缀执行高位优先（MSD）基数排序（当桶大小 $\le$ `SMALL_BUCKET = 48` 或 8 字节前缀完全相同时退化为比较排序），随即单趟扫描合并相邻同类项的系数向量并丢弃全零项。若有序 run 总量超出 `MemBudget`，已归约的 run 会顺序溢写至 `SpillDir` 指定的 NVMe 目录，待 `SortingSink::finish` 阶段再由扇入 `FAN_IN = 256` 的 **$k$ 路败者树（Loser Tree）** 统一流式归并所有内存与磁盘 run，并在归并瞬间即时合并跨 run 的同类项。
 
 并行化同样保持严格确定性：当缓冲区项数 $\ge$ `PARALLEL_MIN_TERMS`（4096）时，归约器先抽样确定单项式分界点（splitters），再由各工作线程独立排序并归约互不相交的键区间，最后直接拼接。由于字节全序唯一且 $\mathbb{F}_p$ 加法满足交换律与结合律，最终输出字节流严格独立于缓冲区大小、溢写切分点与线程数。
 
@@ -103,7 +103,6 @@ Field:          [len=56] [mono=12] [flags=0] [coeff: [u64;4]] [mono: 12 bytes] [
 pub const DEFAULT_BUFFER_BYTES: usize = 256 << 20; // 256 MiB 单块排序缓冲
 const FAN_IN: usize                   = 256;       // 败者树单趟最大归并路数
 const SMALL_BUCKET: usize             = 48;        // MSD 基数排序退化为比较排序的阈值
-const MAX_RADIX_DEPTH: usize          = 64;        // 最大基数深度，防长公共前缀退化
 const PARALLEL_MIN_TERMS: usize       = 1 << 12;   // 4096 项以下单线程避免调度开销
 ```
 

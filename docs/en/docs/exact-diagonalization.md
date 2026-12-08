@@ -183,4 +183,8 @@ $ weylc run examples/toric_boundary.weyl
 [oracle.ed] fitted_slope = 13.04 (expected = 13.0, tol = 0.3) -> PASS
 ```
 
-To cross-check the reduced effective Hamiltonian with an external solver (NumPy/SciPy, QuSpin, or XDiag), `weylc export-ed` emits a self-contained `weyl.ed-model` JSON payload alongside a standalone `solve_ed.py` runner.
+### External ED Cross-Check (`weylc export-ed` & QuSpin `user_basis`)
+
+To cross-check the reduced effective Hamiltonian with an independent external solver, `weylc export-ed` writes a self-contained `weyl.ed-model` JSON payload—retaining the translation map, momentum sectors, named Wilson loops, and reference state—alongside two standalone Python runners: `solve_ed.py` (NumPy/SciPy) and `solve_ed_quspin.py` (QuSpin `user_basis`).
+
+`solve_ed_quspin.py` verifies the exported model's translation action, stabilizer eigenvalues, and any $X$-type stabilizers left unreduced by surviving $Z$ terms, diagonalizes every sector and momentum block with QuSpin `user_basis`, and emits a `weyl.ed-energies` document carrying certified a posteriori error bounds (long-double residual plus rounding and dropped-term bounds) together with the eigenstate's overlap with the unperturbed reference state. `weyl-oracle::check_ed_external` then validates the returned document—checking the schema, ray set, exact equality of the echoed model against the exported one, absence of duplicate or extra blocks, exact Wilson loop names, and reference-state overlap in $[0, 1]$ above the required minimum at every $t$—before running the same log–log residual slope protocol. Because external eigenvalues are trusted inputs rather than proved theorems, this path is an independent cross-check, not a certificate.

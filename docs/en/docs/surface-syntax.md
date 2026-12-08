@@ -20,10 +20,10 @@ Every `.weyl` file is a sequence of top-level statements introduced by 12 Englis
 | `define` | Defines operators, Hamiltonians, dispersions, or combinator models | `define A_v ≔ ∏_{l ∋ v} σˣ_l for v ∈ vertices(Λ)` |
 | `claim` | Asserts a physical proposition (3-tier decision: typer → kernel → Lean) | `claim H : Hermitian, local` |
 | `check` | Triggers exact kernel verification on concrete finite instances | `check all claims for G = S₃, K ∈ subgroups(S₃)` |
-| `require` | Declares static/runtime error-gating thresholds and fallback clauses | `require uncertainty of x_c < 10⁻³ otherwise ...` |
+| `require` | Declares static/runtime error-gating thresholds and fallback clauses | `require uncertainty of x_c [at J = 1, κ₁ = 1/100] < 10⁻³ otherwise ...` |
 | `expand` | Requests a canonical perturbative expansion (pCUT / SW) in a sector | `expand H_eff ≔ pCUT of H around H₀ to O(x¹⁵)` |
 | `solve` | Solves algebraic consistency equations for unknown operator coefficients (Phase 2, modular Gröbner bases in `weyl-num`) | `solve for a such that a a = a, S[a] = a modulo G` |
-| `estimate` | Extrapolates a truncated series (output tagged Epistemic) | `estimate (x_c, zν) from Δ by dlog-Padé in x` |
+| `estimate` | Extrapolates a truncated series, optionally at fixed parameters (output tagged Epistemic) | `estimate (x_c, zν) from Δ [at J = 1, κ₁ = 1/100] by dlog-Padé in x` |
 | `compare` | Invokes an independent analytical or numerical oracle | `compare H_eff with free fermions at κ₁ = κ₂ = 0` |
 | `theorem` | States a universally quantified theorem (falsify first, then Lean 4) | `theorem for all G, K : [A_v^K, T_l^K] = 0` |
 

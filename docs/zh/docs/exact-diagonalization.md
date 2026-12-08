@@ -183,4 +183,8 @@ $ weylc run examples/toric_boundary.weyl
 [oracle.ed] fitted_slope = 13.04 (expected = 13.0, tol = 0.3) -> PASS
 ```
 
-当需要用外部现成求解器（如 NumPy/SciPy、QuSpin 或 XDiag）对约化后的有效模型做第二实现交叉复核时，可调用 `weylc export-ed` 导出 `weyl.ed-model` JSON 与独立的 `solve_ed.py` 脚本。
+### 外部 ED 独立交叉复核（`weylc export-ed` 与 QuSpin `user_basis`）
+
+当需要用独立外部求解器对约化后的有效哈密顿量做第二实现复核时，`weylc export-ed` 会导出自包含的 `weyl.ed-model` JSON（保留平移映射、动量扇区、具名 Wilson loop 与参考态）以及两份独立 Python 脚本：`solve_ed.py`（NumPy/SciPy）和 `solve_ed_quspin.py`（QuSpin `user_basis`）。
+
+`solve_ed_quspin.py` 会精确检查导出模型的平移作用、稳定子本征值以及扇区内残留 $Z$ 项未约化的 $X$ 型稳定子，使用 QuSpin `user_basis` 对全部扇区与动量块对角化，并写出 `weyl.ed-energies` 结果文件（包含经认证的后验误差界——long-double 残差加上舍入与丢弃项上界——以及本征态与未微扰参考态的重叠度）。随后 `weyl-oracle::check_ed_external` 在执行相同的残差斜率比对前严格校验该文件：包括 schema、射线集合、回显模型与导出模型逐项相等、无重复或多余块、Wilson loop 名称精确匹配，以及每个 $t$ 处参考态重叠度位于 $[0, 1]$ 且高于下限。由于外部本征值属于受信任输入而非形式证明，该路径仅作为独立交叉复核，不构成证书。

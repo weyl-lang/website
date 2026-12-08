@@ -82,7 +82,7 @@ $$S^\dagger S = I, \qquad (ST)^3 = S^2 = C, \qquad N_{ab}^c = \sum_d \frac{S_{ad
 
 ### 1. 导出约化 ED 模型（`weylc export-ed`）
 
-如 `weyl-oracle/src/export.rs` 所示，稳定子约化是 Weyl 独有的核心逻辑，而约化之后剩下的则是标准稀疏本征值问题。`weylc export-ed` 将其序列化为 `weyl.ed-model` JSON，并附带仅依赖 NumPy/SciPy 的独立脚本 `solve_ed.py`，可直接对接 QuSpin、XDiag 或 HΦ 进行交叉验证：
+如 `weyl-oracle/src/export.rs` 所示，稳定子约化是 Weyl 独有的核心逻辑，而约化之后剩下的则是标准稀疏本征值问题。`weylc export-ed` 将其序列化为 `weyl.ed-model` JSON（含平移对称性、动量块、具名 Wilson loop 与参考态），并同时写出两份独立脚本：`solve_ed.py`（NumPy/SciPy）与 `solve_ed_quspin.py`（QuSpin `user_basis`）。其中 `solve_ed_quspin.py` 产出带后验误差界与参考态重叠度的 `weyl.ed-energies`，由 `weyl-oracle::check_ed_external` 核对导出模型一致性后再执行射线残差比对：
 
 ```json
 {
@@ -154,11 +154,12 @@ rc = ccall((:weyl_kernel_apply, "libweyl_ffi"), Cint,
 在 Phase 2/3 的量子多体自举（quantum bootstrap）工作流中，Weyl 的符号内核负责构造厄米正定约束矩阵 $M(\vec{c}) \succeq 0$（利用对称群不可约表示做块对角化并保留精确有理系数），随后将 `TirKernel::SdpBlock` 导出给成熟的高精度半正定规划求解器。对于大规模、任意精度（如 256–1024 bit）的共形与多体自举任务，编译器导出标准 PMP（Polynomial Matrix Program）JSON/XML 文件交给 SDPB 求解；对于中小规模双精度的快速原型探测与可行性界扫描，则直接对接纯 Rust / C ABI 的 Clarabel。
 
 ```bash
-# 导出约化 ED 模型并运行独立 NumPy/SciPy 第二实现交叉校验
-$ weylc export-ed examples/toric_boundary.weyl --L=12 --W=2 --at x=1/10 -o ed_model.json
-$ python3 solve_ed.py ed_model.json
+# 导出约化 ED 模型并运行独立 NumPy/SciPy 或 QuSpin user_basis 第二实现交叉校验
+$ weylc export-ed examples/toric_boundary.weyl --size-l 12 --height-w 2 --at J=1,x=1/10 --out ed_out
+$ python3 ed_out/solve_ed.py ed_out/ed_model.json
 [solve_ed] vacuum (k=0):       weyl=-24.1829310400  scipy=-24.1829310400  diff=1.1e-14  OK
 [solve_ed] one-particle (k=π): weyl=-22.3910482200  scipy=-22.3910482200  diff=1.8e-14  OK
+$ python3 ed_out/solve_ed_quspin.py ed_out/ed_model.json   # 产出 weyl.ed-energies 供 check_ed_external 校验
 
 # 导出量子自举半正定规划块给 SDPB
 $ weylc export-sdp examples/ising_bootstrap.weyl --solver=sdpb --precision=512 -o pmp.json

@@ -77,7 +77,7 @@ so $I = \langle x^4, \kappa_1^2 \rangle$, $J = \langle x^3, \kappa_1^3 \rangle$,
 
 ### Typing rules for expansion and extrapolation
 
-`expand` introduces a truncation ideal. `estimate` turns a series into a number, clearing the truncation component and adding the method $M$ to the source set. Below, $\varepsilon \oplus (I, \varnothing)$ combines the two tags as `add_err` does:
+`expand` introduces a truncation ideal. `estimate` turns a univariate series into a number, projecting out the extrapolated variable from both its static and runtime truncation labels and adding the method $M$ to the source set. When `estimate … at J = …, κ₁ = …` slices a multi-parameter total-order series at nonzero $\kappa$, the slice keeps the total-order remainder in every nonzero $\kappa$ (never collapsing to `Box{x: N}`) and records `TruncationAt`, before `estimate` adds `PadeSpread`. Below, $\varepsilon \oplus (I, \varnothing)$ combines the two tags as `add_err` does:
 
 $$\frac{\Gamma \vdash H_0 \Leftarrow \{v : \mathrm{Op}[\ldots; \mathrm{Herm}; \ldots] \mid \mathrm{Pcut}(v)\} \mathbin{@} \bot \quad \Gamma \vdash V \Rightarrow \mathrm{Op}[\ldots; \mathrm{Herm}; S] \mathbin{@} \varepsilon \quad \Phi \models \mathrm{val}_{\vec x}(V) \ge 1}{\Gamma \vdash \mathrm{expand}_{\mathrm{pCUT}}(H_0; V; I) \Rightarrow \mathrm{Series}_{\vec x}[0](\{v \mid [v, Q] = 0\}) \mathbin{@} \varepsilon \oplus (I, \varnothing)}\;(\textsc{Expand})$$
 
@@ -89,7 +89,8 @@ The static `EpiKind` records only the source set and a propagation method, not n
 
 | Source | Meaning |
 | --- | --- |
-| `PadeSpread{family}` | dlog-Padé extrapolation; the error is the spread across $[L/M]$ approximants of one family. The tag stays even if the spread happens to be 0 |
+| `PadeSpread{family}` | dlog-Padé extrapolation; the error is the spread across $[L/M]$ approximants of one family. The tag stays even if the spread happens to be 0; the spread is diagnostic and does not satisfy a `require uncertainty` gate |
+| `TruncationAt{var, order}` | Fixed-parameter slice of a total-order multi-parameter series at nonzero small parameters, recording the truncated variable and order |
 | `MonteCarlo{samples}` | Sampling error |
 | `NeuralPotential{model}` | Prediction of a neural surrogate |
 | `External(name)` | Result from an external program, e.g. the fallback solver used when a surrogate is rejected |

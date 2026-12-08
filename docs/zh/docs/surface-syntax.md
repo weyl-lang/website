@@ -20,10 +20,10 @@ Weyl 的表层语法遵循一条核心准则：**源码读起来应当像理论�
 | `define` | 定义算符、哈密顿量、色散关系或高层组合子模型 | `define A_v ≔ ∏_{l ∋ v} σˣ_l for v ∈ vertices(Λ)` |
 | `claim` | 提出待核验的物理命题（三级判定：类型器 → 内核 → Lean） | `claim H : Hermitian, local` |
 | `check` | 在指定有限实例集合上触发确定性内核的精确检查 | `check all claims for G = S₃, K ∈ subgroups(S₃)` |
-| `require` | 声明截断阶数或认知不确定度的静态/运行时门控阈值 | `require uncertainty of x_c < 10⁻³ otherwise ...` |
+| `require` | 声明截断阶数或认知不确定度的静态/运行时门控阈值 | `require uncertainty of x_c [at J = 1, κ₁ = 1/100] < 10⁻³ otherwise ...` |
 | `expand` | 声明正则微扰展开（pCUT / SW）的基态、阶数与扇区 | `expand H_eff ≔ pCUT of H around H₀ to O(x¹⁵)` |
 | `solve` | 从代数一致性方程反解未知算符系数（Phase 2，`weyl-num` 的模素数 Gröbner 基） | `solve for a such that a a = a, S[a] = a modulo G` |
-| `estimate` | 对截断级数执行外推或数值估计（结果标记为 Epistemic） | `estimate (x_c, zν) from Δ by dlog-Padé in x` |
+| `estimate` | 对截断级数执行外推或定点切片估计（结果标记为 Epistemic） | `estimate (x_c, zν) from Δ [at J = 1, κ₁ = 1/100] by dlog-Padé in x` |
 | `compare` | 调度独立解析或数值裁判对展开结果进行隔离验证 | `compare H_eff with free fermions at κ₁ = κ₂ = 0` |
 | `theorem` | 声明带全称量词的数学命题，先反例预检再交 Lean 4 证明 | `theorem for all G, K : [A_v^K, T_l^K] = 0` |
 

@@ -184,6 +184,18 @@ Weyl's `estimate (x_c, zν) from Δ by dlog-Padé in x` constructs rational $[L/
 | $[5/4]$ | $1$ (after gcd) | $1$ (after gcd) | Paired with $[4/5]$ to measure `PadeSpread` |
 | $[3/6]$ | $1$ (after gcd) | $1$ (after gcd) | Checked for Froissart doublets before inclusion |
 
+### Fixed-$\kappa$ Stage B Critical Estimates (`total_order_slice`)
+
+For multi-parameter Stage B expansions, `estimate` accepts a point clause `at J = …, κ₁ = …, κ₂ = …` that slices the total-order series table of $\Delta$ at a fixed positive integer $J$ and fixed exact rational small parameters (`weyl_series::total_order_slice`), then runs dlog-Padé in $x$ on the resulting univariate series:
+
+```weyl
+estimate (x_c, zν) from Δ at J = 1, κ₁ = 1/100, κ₂ = 1/200 by dlog-Padé in x
+require uncertainty of x_c at J = 1, κ₁ = 1/100, κ₂ = 1/200 < 10⁻³
+        otherwise expand to higher order
+```
+
+Results are bound under canonical point-qualified names (`x_c @ J = 1, κ₁ = 1/100, κ₂ = 1/200`, independent of assignment order; Unicode `−` is accepted for negative rationals) and surfaced in the pipeline report, CLI, and MCP JSON output under `critical_slices` (omitted when empty). At $\kappa_1 = \kappa_2 = 0$, the slice is checked to match Stage A identically. At any nonzero $\kappa$, the slice retains the total-order truncation remainder in every nonzero $\kappa$ (never collapsing to a pure `Box{x: N}`) together with a `TruncationAt` epistemic source, and the subsequent extrapolation adds `PadeSpread`. Because `PadeSpread` is diagnostic rather than a certified error bound, it does not satisfy an uncertainty gate; a higher-order fallback raises both `order` and an explicit `alt_order`. No $J \to \infty$ limit is claimed.
+
 ### Error Tags (`Trunc × EpiKind`) and `require` Checks
 
 Every scalar and series in Weyl carries a static error grade `Err = (Trunc, EpiKind)` (`weyl-types`):

@@ -85,7 +85,7 @@ There is zero pointer chasing; perturbative parameter monomials (such as $x^a \k
 
 ### Sort-Merge and External NVMe Spill Pipeline
 
-`SortingSink` normalizes arbitrary incoming term streams in four deterministic stages. Generated terms first append sequentially into a fixed-size buffer (`DEFAULT_BUFFER_BYTES = 256 MiB`) to maximize write bandwidth. Once the buffer fills, it is sorted in place by key `(mono, flags & FLAG_IMAGINARY)` using most-significant-digit radix sort (`MAX_RADIX_DEPTH = 64`, falling back to comparison sort for buckets $\le$ `SMALL_BUCKET = 48`), followed by a single linear scan that merges adjacent like-term coefficient vectors and drops all-zero terms. Whenever accumulated sorted runs exceed `MemBudget`, runs spill sequentially to `SpillDir` on NVMe storage, and `SortingSink::finish` merges all in-memory and on-disk runs through a $k$-way **loser tree** (`FAN_IN = 256`), combining like terms across runs on the fly. For buffers containing at least `PARALLEL_MIN_TERMS` (4096) terms, splitter sampling partitions disjoint monomial ranges across worker threads and concatenates their outputs directly; because byte order is total and $\mathbb{F}_p$ addition is commutative and associative, the resulting output bytes are invariant to buffer size, spill boundaries, and thread count.
+`SortingSink` normalizes arbitrary incoming term streams in four deterministic stages. Generated terms first append sequentially into a fixed-size buffer (`DEFAULT_BUFFER_BYTES = 256 MiB`) to maximize write bandwidth. Once the buffer fills, it is sorted in place by key `(mono, flags & FLAG_IMAGINARY)` using most-significant-digit radix sort over an inline 8-byte key prefix (falling back to comparison sort for buckets $\le$ `SMALL_BUCKET = 48` or keys matching across all 8 prefix bytes), followed by a single linear scan that merges adjacent like-term coefficient vectors and drops all-zero terms. Whenever accumulated sorted runs exceed `MemBudget`, runs spill sequentially to `SpillDir` on NVMe storage, and `SortingSink::finish` merges all in-memory and on-disk runs through a $k$-way **loser tree** (`FAN_IN = 256`), combining like terms across runs on the fly. For buffers containing at least `PARALLEL_MIN_TERMS` (4096) terms, splitter sampling partitions disjoint monomial ranges across worker threads and concatenates their outputs directly; because byte order is total and $\mathbb{F}_p$ addition is commutative and associative, the resulting output bytes are invariant to buffer size, spill boundaries, and thread count.
 
 | Reduction Strategy | Peak Memory Behavior | Cache Locality | Measured Single-Core Throughput |
 | :--- | :--- | :--- | :--- |
@@ -101,7 +101,6 @@ There is zero pointer chasing; perturbative parameter monomials (such as $x^a \k
 pub const DEFAULT_BUFFER_BYTES: usize = 256 << 20; // 256 MiB per-chunk sort buffer
 const FAN_IN: usize                   = 256;       // max ways merged per loser-tree pass
 const SMALL_BUCKET: usize             = 48;        // MSD radix fallback to comparison sort
-const MAX_RADIX_DEPTH: usize          = 64;        // max radix depth guarding long prefixes
 const PARALLEL_MIN_TERMS: usize       = 1 << 12;   // keep < 4096 terms single-threaded
 ```
 

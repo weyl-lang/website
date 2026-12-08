@@ -80,7 +80,7 @@ For Phase 2 polynomial system solving (`solve for ... such that ...`), Weyl pass
 
 ### 1. Exporting Reduced ED Models (`weylc export-ed`)
 
-As implemented in `weyl-oracle/src/export.rs`, stabilizer reduction is Weyl's unique contribution, leaving behind a standard sparse eigenproblem. `weylc export-ed` serializes that reduced problem using the `weyl.ed-model` schema alongside a standalone NumPy/SciPy runner (`solve_ed.py`) ready for cross-checks in QuSpin, XDiag, or HΦ:
+As implemented in `weyl-oracle/src/export.rs`, stabilizer reduction is Weyl's unique contribution, leaving behind a standard sparse eigenproblem. `weylc export-ed` serializes that reduced problem using the `weyl.ed-model` schema—including translation symmetry, momentum blocks, named Wilson loops, and reference states—alongside two standalone runners: `solve_ed.py` (NumPy/SciPy) and `solve_ed_quspin.py` (QuSpin `user_basis`). `solve_ed_quspin.py` writes `weyl.ed-energies` with certified a posteriori error bounds and reference-state overlaps, which `weyl-oracle::check_ed_external` validates against the exported model before applying the ray-sweep residual protocol:
 
 ```json
 {
@@ -152,11 +152,12 @@ To preserve **exact rational precision** and **error-lattice metadata** across P
 In Phase 2/3 quantum many-body bootstrap workflows, Weyl's symbolic kernel constructs symmetry-block-diagonalized Hermitian positivity matrices $M(\vec{c}) \succeq 0$ with exact rational coefficients, then exports `TirKernel::SdpBlock` to specialized semidefinite solvers. For high-precision (256–1024 bit) conformal and many-body bootstrap runs, Weyl emits standard Polynomial Matrix Program (PMP) JSON/XML inputs targeting arbitrary-precision SDPB, whereas Clarabel (via pure Rust or its C ABI) serves for fast double-precision prototyping and feasibility scans.
 
 ```bash
-# Export reduced ED model and run standalone NumPy/SciPy second-implementation check
-$ weylc export-ed examples/toric_boundary.weyl --L=12 --W=2 --at x=1/10 -o ed_model.json
-$ python3 solve_ed.py ed_model.json
+# Export reduced ED model and run standalone NumPy/SciPy or QuSpin user_basis cross-check
+$ weylc export-ed examples/toric_boundary.weyl --size-l 12 --height-w 2 --at J=1,x=1/10 --out ed_out
+$ python3 ed_out/solve_ed.py ed_out/ed_model.json
 [solve_ed] vacuum (k=0):       weyl=-24.1829310400  scipy=-24.1829310400  diff=1.1e-14  OK
 [solve_ed] one-particle (k=π): weyl=-22.3910482200  scipy=-22.3910482200  diff=1.8e-14  OK
+$ python3 ed_out/solve_ed_quspin.py ed_out/ed_model.json   # writes weyl.ed-energies for check_ed_external
 
 # Export quantum bootstrap positivity blocks to SDPB
 $ weylc export-sdp examples/ising_bootstrap.weyl --solver=sdpb --precision=512 -o pmp.json
