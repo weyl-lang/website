@@ -219,7 +219,7 @@ Group actions are supported on finite fermion clusters (the Schrieffer–Wolff p
 
 ### Point-Group Irreps of Brillouin-Zone Functions
 
-For crystallographic point groups the same machinery is available from source. A point group is represented by signed-permutation integer matrices (the subgroups of $m\bar{3}m$; hexagonal and trigonal groups are not covered), its character table is computed by the Burnside–Dixon method, and Mulliken labels are derived from the characters. A claim of the form
+For crystallographic point groups the same machinery is available from source. All 32 crystallographic point groups are represented by integer matrices: the subgroups of $m\bar{3}m$ by signed permutations of Cartesian axes, the hexagonal and trigonal groups (subgroups of $6/mmm$, including both settings `321`/`312`, `3m1`/`31m`, `-3m1`/`-31m`, `-6m2`/`-62m`) in the hexagonal lattice basis $(\mathbf{a}_1, \mathbf{a}_2, \mathbf{c})$. Its character table is computed by the Burnside–Dixon method, and Mulliken labels are derived from the characters. A claim of the form
 
 ```weyl
 define J(k) ≔ 2 t_J (cos(k_x a) − cos(k_y a))
@@ -227,9 +227,21 @@ claim  J : B₁g of 4/mmm
 claim  J(k) = 0  on  k_x = ± k_y
 ```
 
-is decided by projecting the function onto every irrep with the character table; the functions that can be classified are sums and products of $\cos(\mathbf{n}\cdot\mathbf{k}a)$ and $\sin(\mathbf{n}\cdot\mathbf{k}a)$ with real coefficients. Writing `A₁g` instead reports `E0520` with the computed irrep, and replacing the body by `sin(k_x a) sin(k_y a)` makes the function `B₂g`, with nodes on the axes instead of the diagonals.
+is decided by projecting the function onto every irrep with the character table; the functions that can be classified are sums and products of $\cos(\mathbf{n}\cdot\mathbf{k}a)$ and $\sin(\mathbf{n}\cdot\mathbf{k}a)$ with real coefficients. Writing `A₁g` instead reports `E0520` with the computed irrep, and replacing the body by `sin(k_x a) sin(k_y a)` makes the function `B₂g`, with nodes on the axes instead of the diagonals. A node claim restricts the function exactly to its locus, which is a plane `k_a = 0`, a pair `k_a = ± k_b`, or a zone-boundary plane `k_a = π/a` (also written `π`, `−π`, `± π`), where $\mathbf{k}\cdot\mathbf{a}_a = \pi$: `sin(k_x a)` vanishes on `k_x = π/a`. Interior planes such as `k_x = π/2` are `E0530`.
 
 Near a time-reversal-invariant momentum the relevant group is the little group $G_{\mathbf{k}}$. `claim J : B₁g at M of 4/mmm` computes $G_M$, names it in a standard setting, expands $J(\mathbf{k}_0 + \mathbf{q})$ and classifies it under $G_{\mathbf{k}}$. At $X = (\tfrac12, 0, 0)$ the little group is $mmm$ and $J$ is `Ag`; writing `B₁g at X` reports `` `J near X` transforms as Ag of mmm ``.
+
+For the hexagonal and trigonal groups $\mathbf{n}$ is read in the hexagonal lattice basis, and the momentum components are written `k_1`, `k_2`, `k_3` (or `k₁`, `k₂`, `k₃`), with `k_i a` $= \mathbf{k}\cdot\mathbf{a}_i$. A Cartesian `k_y` is not $\mathbf{k}\cdot\mathbf{a}_2/a$, so a function, band structure or expectation value that names it is refused in that basis (`E0520`) rather than misread. `cos(k_1 a)`, `cos(k_2 a)` and `cos(k_1 a + k_2 a)` run over the three nearest-neighbour bonds of the triangular lattice, and the time-reversal-invariant momenta are Γ, $M = (\tfrac12, 0, 0)$, $A = (0, 0, \tfrac12)$ and $L = (\tfrac12, 0, \tfrac12)$:
+
+```weyl
+define f(k) ≔ t (cos(k_1 a) + cos(k_2 a) + cos(k_1 a + k_2 a))
+define g(k) ≔ t (sin(k_1 a) + sin(k_2 a) − sin(k_1 a + k_2 a))
+claim  f : A₁g of 6/mmm
+claim  g : B₁u of 6/mmm
+claim  f : A₁g at A of 6/mmm
+```
+
+Writing `B₂u` for `g` reports `` `g` transforms as B1u of 6/mmm ``. The Mulliken labels follow one rule for every group (principal axis along $z$; $E_1/E_2$ from $\chi(C_{2z})$; $g/u$ and $'/''$ from $\mathcal{P}$ and $\sigma_h$), and the characters do not depend on the basis.
 
 ### Lagrangian Algebras and Cylinder GSD in `weyl-topo`
 

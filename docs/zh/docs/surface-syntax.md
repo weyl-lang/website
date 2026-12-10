@@ -68,6 +68,8 @@ given  ∂top : smooth termination of Λ at y = W
 -- 局域希尔伯特空间自由度（单句声明即提供完整代数与对称性质）
 given  σ    : qubit on edges(Λ)                  -- Pauli 代数，Herm 生成元
 given  c↑, c↓ : fermion on vertices(Λ)            -- CAR；另有 `boson`（CCR）与 `Majorana`
+given  S    : spin-1 on vertices(Λ)               -- SU(2) 生成元 Sˣ、Sʸ、Sᶻ、S⁺、S⁻（S ≥ 1）
+given  χ    : ℤ_3 parafermion on vertices(Λ)      -- χ^N = 1，χ_i χ_j = ω χ_j χ_i（i < j）
 given  |g⟩  : basis of ℂ[G] on edges(Λ) for g ∈ G -- 有限群代数基
 
 -- 参数身份

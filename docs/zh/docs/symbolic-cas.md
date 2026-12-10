@@ -32,6 +32,8 @@ pub trait GradedAlgebra {
 | **Majorana 费米子** | 按模索引升序排列的 `u32` 列表 | 线性归并，统计跨越逆序数得 $(-1)^{\mathrm{inv}}$，同索引按 $\gamma_i^2 = 1$ 直接消去 | $O(\|A\| + \|B\|)$ |
 | **CAR 费米子** | 创生算符在左、湮灭算符在右的正规序列表 | 不交支撑乘 Koszul 符号；重叠支撑按 $\{c_i, c_j^\dagger\} = \delta_{ij}$ 递归产生收缩项 | 支撑局部多项式 |
 | **CCR 玻色子** | 创生算符在左、湮灭算符在右（截断至 $n_{\max}$） | 不交支撑对易；重叠支撑按 $[a_i, a_j^\dagger] = \delta_{ij}$ 展开 Wick 收缩 | 支撑局部多项式 |
+| **`Spin<S>`** | 每格点基元 $E_{a,m} = (S^\pm)^{\|a\|}\Pi_m$（权重存双倍，$\Pi_{-S}$ 由单位元消去） | 同格点结构常数为有理数；不同格点对易；$S = \tfrac12$ 与 Pauli 一致 | 支撑局部多项式 |
+| **$\mathbb{Z}_N$ 平行费米子** | 按模排序的 $\prod_j \chi_j^{p_j}$（$0 \le p_j < N$），附 $\mathbb{Q}(i)$ 上的相位指标 | 交换为纯相位 $\omega^{pq}$（$\omega = e^{2\pi i/N}$）；系数取 $\mathbb{Q}(\zeta_{\mathrm{lcm}(N,4)})$；$N = 2$ 与 Majorana 一致 | $O(\|A\| + \|B\|)$ |
 | **群代数 `GroupQudit<G>`** | 单点唯一基元 $L^h \delta_k$（$h, k \in G$）的张量积 | $(L^h \delta_k)(L^{h'} \delta_{k'}) = \delta_{k, h'k'} L^{hh'} \delta_{k'}$，$O(1)$ 查表；系数取 $\mathbb{Q}(\zeta_n)$ | $O(\|A\| + \|B\|)$ |
 
 ::: tip 字节序即字典序

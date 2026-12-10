@@ -68,6 +68,8 @@ given  ∂top : smooth termination of Λ at y = W
 -- Local Hilbert-space degrees of freedom
 given  σ    : qubit on edges(Λ)                   -- Pauli algebra, Herm generators
 given  c↑, c↓ : fermion on vertices(Λ)            -- CAR; also `boson` (CCR) and `Majorana`
+given  S    : spin-1 on vertices(Λ)               -- SU(2) generators Sˣ, Sʸ, Sᶻ, S⁺, S⁻ (S ≥ 1)
+given  χ    : ℤ_3 parafermion on vertices(Λ)      -- χ^N = 1, χ_i χ_j = ω χ_j χ_i (i < j)
 given  |g⟩  : basis of ℂ[G] on edges(Λ) for g ∈ G -- Finite-group algebra basis
 
 -- Parameter identities

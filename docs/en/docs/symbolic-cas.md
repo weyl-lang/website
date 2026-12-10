@@ -32,6 +32,8 @@ Physical operator families map onto `GradedAlgebra` as follows:
 | **Majorana Fermions** | Sorted `u32` mode-index list | Linear merge counting inversions for $(-1)^{\mathrm{inv}}$ and cancelling $\gamma_i^2 = 1$ | $O(\|A\| + \|B\|)$ |
 | **CAR Fermions** | Normal-ordered creation-left, annihilation-right list | Koszul sign on disjoint supports; recursive $\{c_i, c_j^\dagger\} = \delta_{ij}$ contractions on overlaps | Local-support polynomial |
 | **CCR Bosons** | Normal-ordered creation-left, annihilation-right (truncated at $n_{\max}$) | Commute on disjoint supports; Wick contractions via $[a_i, a_j^\dagger] = \delta_{ij}$ on overlaps | Local-support polynomial |
+| **`Spin<S>`** | Per site $E_{a,m} = (S^\pm)^{\|a\|}\Pi_m$ (weights stored doubled; $\Pi_{-S}$ eliminated by the identity) | Rational structure constants on a shared site; disjoint sites commute; $S = \tfrac12$ agrees with Pauli | Local-support polynomial |
+| **$\mathbb{Z}_N$ Parafermions** | Mode-sorted $\prod_j \chi_j^{p_j}$, $0 \le p_j < N$, with a phase index over $\mathbb{Q}(i)$ | Reordering is the pure phase $\omega^{pq}$, $\omega = e^{2\pi i/N}$; coefficients in $\mathbb{Q}(\zeta_{\mathrm{lcm}(N,4)})$; $N = 2$ agrees with Majorana | $O(\|A\| + \|B\|)$ |
 | **Group Algebra `GroupQudit<G>`** | Tensor product of unique single-site basis $L^h \delta_k$ ($h, k \in G$) | $(L^h \delta_k)(L^{h'} \delta_{k'}) = \delta_{k, h'k'} L^{hh'} \delta_{k'}$ in $O(1)$ lookup; coefficients in $\mathbb{Q}(\zeta_n)$ | $O(\|A\| + \|B\|)$ |
 
 ::: tip Byte Order Equals Lexicographic Order

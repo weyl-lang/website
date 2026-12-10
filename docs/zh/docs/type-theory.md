@@ -39,7 +39,7 @@ order: 13
 
 ## 2. 签名 $\Sigma$
 
-签名是全局固定的上下文，由源文件中的 `given` 与 `units` 声明构造，规则中省略不写。它由四部分组成：首先是格点 $\Lambda$，描述单胞、子格（如 `d`、`h`、`u`）、拓扑（`Cylinder` / `Torus` / `Plane`）以及开边界的终止方式（`weyl-hir/src/lattice.rs`；只支持正方格与有限链）；其次是算符代数族 $\mathfrak{A}$，指定生成元、生成元的分次以及交换双特征 $\epsilon : \Gamma \times \Gamma \to U(1)$（Pauli 代数按双特征定型，分次群为 $\mathbb{F}_2^{2n}$；费米子、玻色子与 Majorana 模式按精确正规序定型，见 §5.1 与 §5.4）；第三是拓扑理论 $\mathcal{C}$，给出任意子标签与融合规则（类型检查器覆盖阿贝尔理论；非阿贝尔 $D(G)$ 经规范模型检查）；最后是对称群 $G$ 与自然单位关系（如 `units ℏ = 1`）（对算符类型而言，对称群只记录“是否含空间反演 / 时间反演”以及生成元名字；写成 `[R_spin ‖ R_space]` 的自旋群则保留为显式有限群，用于选择定则，见 [自旋电子学](./spintronics)）。
+签名是全局固定的上下文，由源文件中的 `given` 与 `units` 声明构造，规则中省略不写。它由四部分组成：首先是格点 $\Lambda$，描述单胞、子格（如 `d`、`h`、`u`）、拓扑（`Cylinder` / `Torus` / `Plane`）以及开边界的终止方式（`weyl-hir/src/lattice.rs`；只支持正方格与有限链）；其次是算符代数族 $\mathfrak{A}$，指定生成元、生成元的分次以及交换双特征 $\epsilon : \Gamma \times \Gamma \to U(1)$（Pauli 代数按双特征定型，分次群为 $\mathbb{F}_2^{2n}$；费米子、玻色子、Majorana、自旋 $S$ 与 $\mathbb{Z}_N$ 平行费米子模式按精确正规序定型，见 §5.1 与 §5.4）；第三是拓扑理论 $\mathcal{C}$，给出任意子标签与融合规则（类型检查器覆盖阿贝尔理论；非阿贝尔 $D(G)$ 经规范模型检查）；最后是对称群 $G$ 与自然单位关系（如 `units ℏ = 1`）（对算符类型而言，对称群只记录“是否含空间反演 / 时间反演”以及生成元名字；写成 `[R_spin ‖ R_space]` 的自旋群则保留为显式有限群，用于选择定则，见 [自旋电子学](./spintronics)）。
 
 签名良构 $\vdash \Sigma\ \mathsf{sig}$（ε 是双特征，五边形、六边形方程成立等）在实现中没有统一的检查入口，而是分散在 `weyl-topo` 等 crate 中的数据验证里。
 
@@ -146,7 +146,7 @@ $$\frac{(g : \mathrm{Gen}_{\mathfrak{A}}(\gamma_g, q_g, h_g, f_g)) \in \Sigma \q
 
 $\sigma_0$ 表示无量纲、$O(3)$ 标量、宇称未知。
 
-在实现（`synth_gen`、`synth_fermion_gen`）中，两类生成元分别处理：Pauli 生成元 $\sigma^{x,y,z}_s$ 的 $\gamma$ 为单点 Pauli 分次，取 $h = \mathrm{Herm}$、$f = \mathrm{Even}$，荷 $q$ 由签名给出；费米子模式 $c_s$ 与 $c^\dagger_s$ 的 $\gamma$ 则取**单位分次**，取 $h = \mathrm{Gen}$、$f = \mathrm{Odd}$，这一选择引发的偏差见 §8.2（费米子算符的对易判零）。玻色子模式 `a : boson` 为偶宇称、$h = \mathrm{Gen}$；Majorana 模式 `γ : Majorana` 为奇宇称、$h = \mathrm{Herm}$。凡由这些模式构成的表达式，精化器还会在分次张量积 CAR ⊗ CCR 中算出精确的正规序多项式（符号实耦合常数作为对易的不定元保留），`define` 的厄米类与宇称取自该正规形，而不是取自分次。
+在实现（`synth_gen`、`synth_fermion_gen`）中，两类生成元分别处理：Pauli 生成元 $\sigma^{x,y,z}_s$ 的 $\gamma$ 为单点 Pauli 分次，取 $h = \mathrm{Herm}$、$f = \mathrm{Even}$，荷 $q$ 由签名给出；费米子模式 $c_s$ 与 $c^\dagger_s$ 的 $\gamma$ 则取**单位分次**，取 $h = \mathrm{Gen}$、$f = \mathrm{Odd}$，这一选择引发的偏差见 §8.2（费米子算符的对易判零）。玻色子模式 `a : boson` 为偶宇称、$h = \mathrm{Gen}$；Majorana 模式 `γ : Majorana` 为奇宇称、$h = \mathrm{Herm}$；`S : spin-S`（$S \ge 1$）的分量 `Sˣ`、`Sʸ`、`Sᶻ` 为偶宇称、$h = \mathrm{Herm}$，`S⁺`、`S⁻` 为偶宇称、$h = \mathrm{Gen}$；平行费米子 `χ : ℤ_N parafermion` 为偶宇称、$h = \mathrm{Gen}$。声明为 `spin-S` 的场的分量 `Sˣ`、`Sʸ`、`Sᶻ`（包括 `spin-½` 场的 Pauli 分量）带轴矢量、$\mathcal{T}$ 奇分量的严格指标；`S⁺`、`S⁻` 没有 $\mathcal{T}$ 宇称：在含时间反演的对称群下，含升降分量的算符与它在正规形中的精确像 $\Theta X \Theta^{-1}$ 比较（$S^\pm \mapsto -S^\mp$，系数取共轭，$\mathcal{T}$ 奇耦合变号），像不同或在上限内算不出时报 `E0520`。凡由这些模式构成的表达式，精化器还会在这些代数的分次张量积（CAR ⊗ CCR ⊗ SU(2) ⊗ 平行费米子，系数取 $\mathbb{Q}(\zeta_{\mathrm{lcm}(N,4)})$）中算出精确的正规序多项式（符号实耦合常数作为对易的不定元保留），`define` 的厄米类与宇称取自该正规形，而不是取自分次。
 
 ### 5.2 乘法 Mul
 
@@ -198,7 +198,7 @@ $$\frac{\Gamma \vdash a \Rightarrow \mathrm{Op}_{\mathfrak{A}}[\gamma_1; \ldots]
 
 反对易子 $[a, b]_+$ 的规则相同，只是条件换成 $\epsilon = -1$。
 
-在实现（`synth_comm`）中，当 $\gamma$ 为 `Mixed` 时，只有所有两两分次都满足条件才判为 `Zero`——这是一个充分而非必要条件。若判不出 `Zero`，结果类型直接取 $a\,b$ 的类型（即 Mul 的结论）；对齐次分次而言这是正确的，因为 $\epsilon = -1$ 时 $[a, b] = 2ab$。费米子、玻色子或 Majorana 表达式之间的声明 `[a, b] = n`、`[a, b]₊ = n` 完全不走这条规则：括号按正则（反）对易关系化为正规序，再与声明的数比较（不符时报 `E0340`）。
+在实现（`synth_comm`）中，当 $\gamma$ 为 `Mixed` 时，只有所有两两分次都满足条件才判为 `Zero`——这是一个充分而非必要条件。若判不出 `Zero`，结果类型直接取 $a\,b$ 的类型（即 Mul 的结论）；对齐次分次而言这是正确的，因为 $\epsilon = -1$ 时 $[a, b] = 2ab$。费米子、玻色子、Majorana、自旋 $S$ 或平行费米子表达式之间的声明 `[a, b] = n`、`[a, b]₊ = n` 完全不走这条规则：括号按各代数的定义关系化为正规序，再与声明的右端比较（不符时报 `E0340`）。
 
 ### 5.5 哈密顿量声明 T-Ham
 
@@ -351,7 +351,7 @@ error[E0301]: `H` is claimed Hermitian but inferred as anti-Hermitian
 | `E0201` | 指标仿射归约 | 指标越过开边界，或模板与自身重叠 |
 | `E0301` | T-Ham | 声明为厄米但推出的厄米类不是 `Herm` |
 | `E0303` | T-Ham | 支撑直径超过 $R_{\max}$ |
-| `E0305` | T-Ham | 含费米子奇宇称项 |
+| `E0305` | T-Ham | 含费米子奇宇称项，或 $\mathbb{Z}_N$ 平行费米子荷非零（或无法判定）的项 |
 | `E0330` | ClaimEq | 非 Exact 的值出现在精确等式中 |
 | `E0331` | `require` | 截断阶数不足，或缺少所需的认知分量 |
 | `E0412` | T-Pcut | 系数不是整数，无法保证谱等间距 |

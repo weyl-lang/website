@@ -72,6 +72,42 @@ claim  [i γ_i η_i, i η_j γ_j] = 0
 
 Dropping the factor `i` in `H_K`, or replacing the displacement `a_i + a†_i` by `a_i`, makes `claim H : Hermitian` fail with `E0301`; claiming `[a_i, a†_i] = 0` or `[γ_i, γ_i]₊ = 0` fails with `E0340`.
 
+Spin-$S$ fields with $S \ge 1$ (`spin-1`, `spin-3/2`, …) and $\mathbb{Z}_N$ parafermions (`ℤ_N parafermion`) join the same normal form. A spin component is written as a superscript (`Sˣ`, `Sʸ`, `Sᶻ`, `S⁺`, `S⁻`); a parafermion superscript is a power, and `χ†` is $\chi^{N-1}$. Parafermion phases $\omega = e^{2\pi i/N}$ are kept exactly, so operator identities are decided as well as brackets. A program uses one $N$; a spin-½ field stays a `qubit` with the Pauli normal form. Several qubit fields are distinct qubits at each site (`[σˣ_0, τᶻ_0] = 0` holds); the lattice stabilizers act on the first declared one.
+
+```weyl
+model  Spin-1 and ℤ₃ parafermion chains
+
+given  Λ : open chain of 8 sites
+given  S : spin-1 on vertices(Λ)
+given  χ : ℤ_3 parafermion on vertices(Λ)
+given  J, D, f : real number
+
+define H_S ≔ J Σ_i (Sˣ_i Sˣ_{i+1} + Sʸ_i Sʸ_{i+1} + Sᶻ_i Sᶻ_{i+1}) + D Σ_i Sᶻ_i Sᶻ_i
+define H_χ ≔ f Σ_i (χ†_i χ_{i+1} + χ†_{i+1} χ_i)
+define H   ≔ H_S + H_χ
+
+claim  H : Hermitian
+claim  [Sˣ_i, Sʸ_i] = i Sᶻ_i
+claim  [S⁺_i, S⁻_i] = 2 Sᶻ_i
+claim  [Sᶻ_i, S⁺_j] = 0
+claim  Sˣ_i Sˣ_i + Sʸ_i Sʸ_i + Sᶻ_i Sᶻ_i = 2
+claim  χ_i χ_i χ_i = 1
+claim  χ†_i = χ_i χ_i
+claim  χ_i χ_j χ_i χ_j χ_i χ_j = 1
+claim  χ_i χ_{i+1} χ†_i χ†_{i+1} = χ_2 χ_3 χ†_2 χ†_3
+claim  [χ_i, S⁺_j] = 0
+```
+
+Each claim is decided exactly: replacing `2` by `3` in the Casimir, or `2 Sᶻ_i` by `Sᶻ_i`, fails with `E0340`, and dropping `χ†_{i+1} χ_i` from `H_χ` fails `claim H : Hermitian` with `E0301`. Declaring `χ` as `ℤ_4 parafermion` makes the three parafermion identities fail. The program is `examples/spin_parafermion_algebra.weyl`.
+
+The declared order is limited to $2 \le N \le 128$ and the spin to $S \le 32$; a label such as `spin-0`, `spin-5/3`, `ℤ_3/2 parafermion` or `ℤ_1 parafermion` is `E0101`. `ℤ_2 parafermion` is a Majorana mode and anticommutes with fermions. Powers such as `χ³_i` or `(Sᶻ_i)²` are normalized like products, and parafermion powers are reduced mod $N$. A power may follow a parenthesized expression, a defined operator or a family member (`(Sˣ_1 Sʸ_2)³`, `H₀²`, `A_1²`), also after a space (`Sˣ_1 ^ 2`) and after a function call (`sin(t)²`, whose argument is still checked dimensionless); a script after a parenthesis that is neither `†` nor an integer is `E0002`. A family member such as `A_1` from `define A_v ≔ Sˣ_v Sᶻ_{v+1} for v ∈ vertices(Λ)` is its body at site 1, so `A_1 A_2 = Sˣ_1 Sᶻ_2 Sˣ_2 Sᶻ_3` is decided site by site. A coupling `t` declared `real number` times `i` counts as a pure imaginary coefficient, so `i t γ_0 χ_0` is Hermitian for $N = 2$.
+
+Parafermions on different sites only commute up to $\omega$, and which site comes first depends on the lattice order. A claim about parafermions holds only if it holds in every site order the lattice admits; summation indices are dummies, so `Σ_i χ†_i χ_{i+1}` and `Σ_j χ†_j χ_{j+1}` are the same operator, while `Σ_i A` and `A` differ by the size of the summation domain. A Hamiltonian must be neutral under the global $\mathbb{Z}_N$ charge ($\chi \mapsto \omega\chi$): a term of nonzero charge fails `claim H : Hermitian` with `E0305`, also when it multiplies Pauli or spin factors (`σˣ_1 (χ_0 + χ†_0)`). On a single chain or ring of known length the sums over its vertices are written out site by site first, so `Σ_j χ_1 − 4 χ_1` on four sites is zero and `Σ_i χ_{i+1} − Σ_i χ_i` on a ring of 4 is neutral. When the charge still cannot be decided exactly — two independent sums multiplied together, a symbolic denominator, or a charged sum whose terms only cancel across the sites of a lattice of unknown length — the claim also fails with `E0305` ("cannot be shown ℤ_N-neutral") instead of being accepted. A product or bracket in which a summation index may coincide with another site is written out the same way on a single lattice of known length (`[Σ_j Sˣ_j, Sᶻ_1] = 0` is rejected, `[Σ_j Sᶻ_j, Sᶻ_1] = 0` accepted); elsewhere it is not given a normal form, and an identity that depends on it fails with `E0340` as not decided. On an open chain of known length a symbolic site $i+\delta$ stays on the chain: if the claim leaves it no free site (`χ_i χ_{i+1} … = χ_3 χ_2 …` on four sites), no order is realizable and the claim fails with `E0340` as not decided instead of holding vacuously. On a lattice that may close (a ring, a cylinder or torus, or a lattice without an `open` description) the site orders include the one across the closing bond, and on a periodic cluster of known length the offsets $i+\delta$ are reduced modulo that length and a concrete site such as `χ_5` on a ring of 4 is site 1, for spin, boson and fermion fields as well; each remaining offset is then its own site, an order the ring may not realize. A claim that holds in every order is accepted, one that fails in every order fails with `E0340`, and one that fails only in such orders fails with `E0340` as not decided. A particle with a spin label (`spin-1 boson`) keeps its statistics and is not a spin-$S$ field. Pauli factors next to spin or parafermion factors enter the normal form, so `[σˣ_0 Sᶻ_0, Sˣ_0] = 0` is rejected and `[σˣ_0 Sᶻ_0, Sᶻ_0] = 0` is accepted. A Pauli identity that the reference strip of [Type Theory](./type-theory) cannot reduce, such as one on a family member, is decided in this normal form; an operator identity that neither decides fails with `E0340` as not decided.
+
+A bare field name such as `Sᶻ` or `χ` stands for the generator at the default site, and a single-site field written with a second subscript (`Sᶻ_{1,2}` on a chain) is `E0201`. Under `Σ_i` the letter `i` is the summation index, not the imaginary unit; an index used as a weight takes the number of each site, so on a chain of 4 sites `Σ_i i Sᶻ_i = Sᶻ_1 + 2 Sᶻ_2 + 3 Sᶻ_3 + 4 Sᶻ_4` holds and is Hermitian. An explicit vertex sum `Σ_{j ∈ vertices(Λ)}` is written out site by site even when another field of the program lives on `edges(Λ)`, so `Σ_{j ∈ vertices(Λ)} χ_j χ†_j = 4` holds on four sites and `= 5` fails with `E0340`; an implicit `Σ_j` in such a program may range over the edges, and the same claim with `Σ_j` fails with `E0340` as not decided. On a lattice of unknown length the sums stay symbolic: two sums with the same summand and domain are the same operator (`Σ_j Sᶻ_j = Σ_i Sᶻ_i`), while unequal ones such as `A = 2 Σ_i Sᶻ_i` fail with `E0340` as not decided rather than being refuted. A conservation claim whose Hamiltonian has a term that cannot be placed on the lattice (one with an `E0201` operator, say) is not decided for any layer and fails with `E0320`. When the program declares a second qubit field, a stabilizer or Hamiltonian term written on it (`τˣ`, `σᶻ_l τᶻ`) acts on that field's qubits, and terms on different qubit fields that share an edge binder are kept on the same edge.
+
+The normal form is bounded at 65536 terms and coupling powers up to 4096. A product past the budget (for instance four `spin-32` components on different sites, or nested powers `(t χ_0)¹²⁸`) is not expanded. A bracket of two mode operators is then not decided and `[A, B] = 0` fails with `E0340`; other claims fall back to the type rules of [Type Theory](./type-theory), which may then reject an identity they cannot prove.
+
 <Badge type="warning" text="Draft" /> The gauge-fixed solution of the Kitaev honeycomb model (flux sectors and the projection $D_j = +1$) is not expressible yet; only the operator algebra above is checked.
 
 ## Bogoliubov–de Gennes (BdG) Diagonalization

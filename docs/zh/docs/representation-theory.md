@@ -217,7 +217,7 @@ $$\langle \pi_1 | \mathcal{O}_{\pi_2} | \pi_3 \rangle \neq 0 \implies \mathbf{1}
 
 ### 布里渊区函数的点群不可约表示
 
-对晶体点群，同一套机制可以直接从源程序使用。点群由带符号置换的整数矩阵表示（即 $m\bar{3}m$ 的子群；六角与三角晶系尚未覆盖），特征标表用 Burnside–Dixon 方法算出，Mulliken 记号由特征标导出。形如
+对晶体点群，同一套机制可以直接从源程序使用。全部 32 个晶体学点群都由整数矩阵表示：$m\bar{3}m$ 的子群是笛卡尔轴的带符号置换，六角与三角晶系（$6/mmm$ 的子群，含 `321`/`312`、`3m1`/`31m`、`-3m1`/`-31m`、`-6m2`/`-62m` 两种取向）取六角格基 $(\mathbf{a}_1, \mathbf{a}_2, \mathbf{c})$。特征标表用 Burnside–Dixon 方法算出，Mulliken 记号由特征标导出。形如
 
 ```weyl
 define J(k) ≔ 2 t_J (cos(k_x a) − cos(k_y a))
@@ -225,9 +225,21 @@ claim  J : B₁g of 4/mmm
 claim  J(k) = 0  on  k_x = ± k_y
 ```
 
-的声明，通过用特征标表把函数投影到每个不可约表示上来判定；可以分类的函数是 $\cos(\mathbf{n}\cdot\mathbf{k}a)$ 与 $\sin(\mathbf{n}\cdot\mathbf{k}a)$ 的实系数和与积。若写成 `A₁g`，会报 `E0520` 并给出算得的表示；把函数体换成 `sin(k_x a) sin(k_y a)` 则得到 `B₂g`，节线从对角线移到坐标轴上。
+的声明，通过用特征标表把函数投影到每个不可约表示上来判定；可以分类的函数是 $\cos(\mathbf{n}\cdot\mathbf{k}a)$ 与 $\sin(\mathbf{n}\cdot\mathbf{k}a)$ 的实系数和与积。若写成 `A₁g`，会报 `E0520` 并给出算得的表示；把函数体换成 `sin(k_x a) sin(k_y a)` 则得到 `B₂g`，节线从对角线移到坐标轴上。节点声明把函数精确限制到其轨迹上，轨迹可以是平面 `k_a = 0`、一对平面 `k_a = ± k_b`，或布里渊区边界面 `k_a = π/a`（也可写 `π`、`−π`、`± π`），即 $\mathbf{k}\cdot\mathbf{a}_a = \pi$：`sin(k_x a)` 在 `k_x = π/a` 上为零。`k_x = π/2` 这类内部平面报 `E0530`。
 
 在时间反演不变动量附近，起作用的是小群 $G_{\mathbf{k}}$。`claim J : B₁g at M of 4/mmm` 先算出 $G_M$ 并在标准设定下命名，再展开 $J(\mathbf{k}_0 + \mathbf{q})$，按 $G_{\mathbf{k}}$ 分类。在 $X = (\tfrac12, 0, 0)$ 处小群是 $mmm$，$J$ 属于 `Ag`；写成 `B₁g at X` 会报 `` `J near X` transforms as Ag of mmm ``。
+
+对六角与三角晶系，$\mathbf{n}$ 按六角格基读取，动量分量写作 `k_1`、`k_2`、`k_3`（或 `k₁`、`k₂`、`k₃`），`k_i a` $= \mathbf{k}\cdot\mathbf{a}_i$。笛卡尔 `k_y` 不是 $\mathbf{k}\cdot\mathbf{a}_2/a$，因此在该基下提到它的函数、能带或期望值被拒绝（`E0520`），而不是被误读。`cos(k_1 a)`、`cos(k_2 a)` 与 `cos(k_1 a + k_2 a)` 正是三角格的三个最近邻键；时间反演不变动量为 Γ、$M = (\tfrac12, 0, 0)$、$A = (0, 0, \tfrac12)$ 与 $L = (\tfrac12, 0, \tfrac12)$：
+
+```weyl
+define f(k) ≔ t (cos(k_1 a) + cos(k_2 a) + cos(k_1 a + k_2 a))
+define g(k) ≔ t (sin(k_1 a) + sin(k_2 a) − sin(k_1 a + k_2 a))
+claim  f : A₁g of 6/mmm
+claim  g : B₁u of 6/mmm
+claim  f : A₁g at A of 6/mmm
+```
+
+把 `g` 写成 `B₂u` 会报 `` `g` transforms as B1u of 6/mmm ``。Mulliken 记号对所有群按同一规则给出（主轴取 $z$；$E_1/E_2$ 由 $\chi(C_{2z})$ 决定；$g/u$ 与 $'/''$ 由 $\mathcal{P}$ 与 $\sigma_h$ 决定），特征标与所取的基无关。
 
 ### `weyl-topo` 中的 Lagrangian 代数与柱面基态简并度
 
