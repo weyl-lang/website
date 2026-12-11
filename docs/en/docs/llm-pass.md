@@ -6,7 +6,7 @@ subgroup: AI Scheduling
 order: 21
 ---
 
-High-order perturbation theory, cluster sharding, bootstrap operator-basis selection, and IBP pivot ordering involve vast combinatorial search spaces where physical intuition pays off. Weyl lets an LLM guide these decisions under one safety invariant: **the LLM is strictly an untrusted superoptimization and tactic-suggestion pass with zero direct write access to the algebraic kernel**.
+High-order perturbation theory, cluster sharding, IBP pivot ordering and compiler plans involve vast combinatorial search spaces where physical intuition pays off. Weyl lets an LLM guide these decisions under one safety invariant: **the LLM is strictly an untrusted superoptimization and tactic-suggestion pass with zero direct write access to the algebraic kernel**.
 
 Replacing the LLM with a purely random scheduler yields either **bit-identical** published output or an explicit oracle rejection—an LLM can never forge or alter a single rational coefficient.
 
@@ -16,7 +16,7 @@ A rewrite proposed by an LLM never enters the derivation in an "unverified" stat
 
 ## Capability-Scoped MCP Tool Surface (`weyl-mcp`)
 
-`weyl-mcp` is a pure library defining strongly typed schemas, budget enforcement, and the replay log; the MCP server itself is launched by `weylc mcp <file>` over stdio, delegating validated actions to `weylc`'s Pass Manager. The protocol exposes exactly 7 least-privilege tools, with **no write endpoints** into KIR term streams, $\mathbb{F}_p$ accumulators, or rational tables:
+`weyl-mcp` is a pure library defining strongly typed schemas, budget enforcement, and the replay log; the MCP server itself is launched by `weylc mcp <file>` over stdio, delegating validated actions to `weylc`'s Pass Manager. The protocol exposes 11 least-privilege tools, with **no write endpoints** into KIR term streams, $\mathbb{F}_p$ accumulators, or rational tables:
 
 | MCP Tool | Access | Capability Boundary & Role |
 | --- | --- | --- |
@@ -27,8 +27,18 @@ A rewrite proposed by an LLM never enters the derivation in an "unverified" stat
 | `weyl.run.telemetry` | Read | Stream structured telemetry records and deterministic compiler `hints` |
 | `weyl.rewrite.propose` | Propose | Propose an SIR template rewrite; accepted only after exact algebraic equivalence proof |
 | `weyl.budget.status` | Read | Query remaining CPU-hour, wall-minute, memory, disk, and action quotas |
+| `lean_goal_state`, `lean_apply_tactic`, `lean_search_lemma`, `lean_check` | Propose | Search a proof of a `theorem` claim: a tactic is kept only if Lean accepts it (`sorry`, `native_decide` and new axioms are refused); the claim counts as proved only when `lean_check` re-checks the whole file and audits its axioms. Each call is logged as a `lean.tool` action |
 
-In Phase 1, the LLM may tune expansion-order pacing, cluster enumeration order and sharding, prime-field count $K$, memory budgets, ED cylinder sizes and sectors, and retry policies. Phase 2/3 extend this to bootstrap operator-basis selection, tensor contraction orders, IBP pivot ordering, and confidence-gated neural potentials via `weyl-neural-rt`.
+The passes a plan may use depend on the file the session was opened on, and `weyl.passes.list` returns exactly that set:
+
+| Input | Passes |
+| --- | --- |
+| `.weyl` program | `pcut.coeffs`, `cluster.eval`, `sw.expand`, `sw.observables`, `series.dlog_pade`, `oracle.free_fermion`, `oracle.ed`, `oracle.sw_spectrum`, the `gate.uncertainty` / `gate.fallback` gates of its `require` statements |
+| IBP relations or integral family | `ibp.reduce` (one pivot plan) or `ibp.optimize` (measured search over up to 32 plans) |
+| Kernel array (`dump-ir --emit tir-json`) | `aot.optimize` only |
+| Neural workload (`--neural-runtime`) | `neural.evaluate` |
+
+With the `mlir` feature, a program or IBP plan may end with `aot.optimize` ([compiler plan search](./mlir)). The pass parameters are the whole decision space: expansion-order pacing, cluster enumeration order and sharding, prime-field count $K$, memory budgets, ED cylinder sizes and sectors, retry policy, pivot order and elimination limits.
 
 ## Proposal–Verification Loop & Action Schema
 
@@ -50,7 +60,7 @@ pub struct SessionBudget {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ActionEnvelope {
     pub schema: String,          // Must be "weyl.action"
-    pub kind: ActionKind,        // schedule.submit | rewrite.propose
+    pub kind: ActionKind,        // schedule.submit | rewrite.propose | lean.tool
     pub graph: String,           // Target DeriveGraph id and hash
     pub plan: Vec<PlannedStep>,  // Scheduled pass nodes and parameters
     pub rationale: Option<String>, // Logged for human audit only; never parsed by compiler
@@ -165,7 +175,7 @@ pub struct ReplayEntry {
 
 ## Neural Runtime & Confidence Gating (`weyl-neural-rt`)
 
-`weyl-neural-rt` applies the same untrusted-accelerator rule to neural potentials. Its degree of freedom is a molecular configuration (species and Cartesian positions); the energy is a sum of atomic energies, each a small network over radial symmetry functions of the atom's neighbourhood, and the forces are the exact gradient of that energy. A model is a *committee* of independently fitted networks, stored as JSON; `train::fit` fits one deterministically from reference energies.
+`weyl-neural-rt` applies the same untrusted-accelerator rule to neural potentials. Its degree of freedom is a molecular configuration (species and Cartesian positions); the energy is a sum of atomic energies, each a small network over radial and angular (Behler G4/G5) symmetry functions of the atom's neighbourhood, and the forces are the exact gradient of that energy. A model is a *committee* of independently fitted networks, stored as JSON; `train::fit` fits one deterministically from reference energies. A committee may instead consist of $O(3)$-equivariant message-passing networks, whose Clebsch–Gordan couplings come from `weyl-rep`. With the `onnx` feature, a species' network may be an ONNX model run by ONNX Runtime (loaded from `ORT_DYLIB_PATH` or the system library); the graph must output its own input gradient, since ONNX Runtime does not differentiate. Descriptor, equivariant and dense evaluation of fixed batches can run on the GPU ([GPU compute](./llvm-cranelift#gpu-compute-wgpu)).
 
 Every prediction returned by the runtime is strictly epistemic: it is an `Evaluation` graded with `Err::epistemic` and the source `NeuralPotential { model }`, with no constructor capable of producing an exact grade from a network output. Alongside the predicted value, the committee's variance and its individual members' values travel as a `RuntimeUncertainty`. During inference, `Runtime::evaluate` rejects a prediction whenever the committee's energy or force spread exceeds its configured threshold or a descriptor falls outside the range seen in training. When a `Reference` fallback (such as an analytic potential or external code) is supplied, the fallback answers instead and the result records who answered and why—following the semantics of `require … otherwise …`; without a fallback, the gate violation is a hard error.
 
@@ -218,8 +228,8 @@ weylc mcp configs.json --neural-runtime runtime.json --neural-gates gates.weyl
 
 With these flags, `configs.json` is read as a list of configurations. In the MCP JSON input `{"neural": {…, "gates": "<.weyl source>"}}`, the gates are applied before `RuntimeSpec::check`.
 
-::: warning Not yet connected
-Molecular configurations are not yet a kind in the surface language. The `.weyl` file supplies only gate policies, and the configurations come from JSON. The descriptor is two-body (radial) only, and there is no ONNX import.
+::: warning Not connected
+Molecular configurations are not a kind in the surface language. The `.weyl` file supplies only gate policies, and the configurations come from JSON.
 :::
 
 ```bash

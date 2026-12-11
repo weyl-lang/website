@@ -103,7 +103,7 @@ theorem for all G, K :  [A_v^K, T_l^K] = 0
 
 ## 反解 `Ribbon(G)` 边界代数（`solve`）
 
-从一致性条件第一性原理反解全部有能隙边界，由 Phase 2 的 `solve` 引擎在分圆域 $\mathbb{Q}(\zeta_n)$ 上求完整代数簇：
+从一致性条件第一性原理反解全部有能隙边界，由 `solve` 在分圆域 $\mathbb{Q}(\zeta_n)$ 上求完整代数簇：
 
 ```weyl
 model  boundaries of the quantum double D(G) from the consistency conditions
@@ -137,6 +137,8 @@ warning[W0376]: on ℤ₂ the solutions of `solve for a` include a continuous fa
 ```
 
 每个分量给出维数、次数，以及点坐标、极小多项式（落在 $\mathbb{Q}(\zeta_n)$ 之外的共轭点）、参数化，或在自由未知量上的叶数。声明 `modulo K` 时，分量按轨道归类，并报告各自的稳定子以及稳定子是否逐点固定该分量。
+
+`modulo K` 以 $K$ 的元素作共轭作用；一般有限线性作用用生成元写出：`modulo ⟨G, a ↦ ζ₄·a⟩`。生成元或为群名/已声明的子群名（其全部元素的共轭），或为映射 `a ↦ c·t`：$t$ 是关于未知量线性的带状项（`S[a]`、`T[a]`、`a A[K]` 等），$c$ 是单位根前缀（`−`、`i`、`ζₙ`、`ζₙ^k` 及其乘积）。方程在 $\mathbb{Q}(\zeta_n)$ 上求解，$n$ 取群指数与各前缀阶的 lcm，至多 1024；作用群取生成元的闭包，至多 1024 个变换。每个生成元须把每条方程映入方程的线性张成，否则（或像不是关于未知量线性的）报 `E0375`。诱导作用的阶 |稳定子|/|核| 按互异变换计数。
 
 ::: warning `solve` 的局限
 只有拿到证书的块才称为不可约。若没有拿到——在尝试过的坐标系中商环都不自由（混合维数或有嵌入分量，且没有可分解的基元素），或因式分解超出规模上限（Kronecker 像次数超过 2048、一元因子多于 16 个）——该块会连同原因标为“未证明不可约”，结果中如实注明。正维族的描述是 Gröbner 基加叶数；有理参数化只对多项式映射的图给出。若整个方程组的 Gröbner 基超出上限，求解器退回按支撑分块的拟设，结果标为**不完备搜索**。
@@ -207,12 +209,14 @@ verdict [oracle.sw_spectrum]: Pass
 
 $t^2$ 一行就是超交换 $J = 4t^2/U$；$t^4$ 一行是它的 $-4$ 倍。
 
-**选择定则**用同一套环运算。对点群，`RepTy` 是各不可约表示的重数向量；当 $\rho_f^* \otimes \rho_O \otimes \rho_i$ 不含平凡分量时 $\langle f | O | i \rangle$ 为零：
+**选择定则**用同一套环运算：
 
 $$\langle \pi_1 | \mathcal{O}_{\pi_2} | \pi_3 \rangle \neq 0 \implies \mathbf{1} \subset \pi_1^* \otimes \pi_2 \otimes \pi_3.$$
 
-::: warning 当前范围
-群作用目前支持有限费米子簇（Schrieffer–Wolff 流水线）。展开之前，Weyl 由群在 $H_0$ 基态空间 $P_0$ 上的特征标给出耦合数的上界 $\dim \mathrm{End}_G(P_0) = |G|^{-1}\sum_g |\chi(g)|^2$；SU(2) 由 `given 𝒮 : spin rotations of (c↑, c↓)` 声明，并按自旋多重态细化这一计数。谱裁判比较 $\mathrm{Tr}\, g\,(\vec S^2)^m H^k$ 与 $H_{\text{eff}}$ 的同一迹，能级落在错误的不可约表示或多重态里会被拒绝。当群以带符号置换作用在模式上时，Schrieffer–Wolff 递推只存储轨道代表元（种子），仅在核验结果时展开；在 4 格点 Hubbard 环（|G| = 32）上展开到 8 阶，比完整展开快约 10 倍。微扰不必不变：只要 $H_0$ 不变、每个 $V_j$ 按一维表示 $\chi_j$ 变换（例如交错势在格点交换下为奇），$\prod_j V_j^{e_j}$ 这一阶就按 $\prod_j \chi_j^{e_j}$ 变换。种子带着这一分级，特征标不对的项根本不会生成。$P_0$ 上按 $\psi$ 变换的算符共有 $|G|^{-1}\sum_g \psi(g)^* |\chi(g)|^2$ 个；为零时，特征标为 $\psi$ 的各阶在 $P_0$ 上全部为零。`examples/staggered_dimer_sw.weyl` 会报告并核对这条选择定则。
+Weyl 把它用于对称态中的期望值（[类型系统 §5.7](./type-theory#_5-7-选择定则-sel)），以及下文 Schrieffer–Wolff 展开的各阶；不同态之间的矩阵元不被化简。
+
+::: warning 范围
+群作用支持有限费米子簇（Schrieffer–Wolff 流水线）。展开之前，Weyl 由群在 $H_0$ 基态空间 $P_0$ 上的特征标给出耦合数的上界 $\dim \mathrm{End}_G(P_0) = |G|^{-1}\sum_g |\chi(g)|^2$；SU(2) 由 `given 𝒮 : spin rotations of (c↑, c↓)` 声明，并按自旋多重态细化这一计数。谱裁判比较 $\mathrm{Tr}\, g\,(\vec S^2)^m H^k$ 与 $H_{\text{eff}}$ 的同一迹，能级落在错误的不可约表示或多重态里会被拒绝。当群以带符号置换作用在模式上时，Schrieffer–Wolff 递推只存储轨道代表元（种子），仅在核验结果时展开；在 4 格点 Hubbard 环（|G| = 32）上展开到 8 阶，比完整展开快约 10 倍。微扰不必不变：只要 $H_0$ 不变、每个 $V_j$ 按一维表示 $\chi_j$ 变换（例如交错势在格点交换下为奇），$\prod_j V_j^{e_j}$ 这一阶就按 $\prod_j \chi_j^{e_j}$ 变换。种子带着这一分级，特征标不对的项根本不会生成。$P_0$ 上按 $\psi$ 变换的算符共有 $|G|^{-1}\sum_g \psi(g)^* |\chi(g)|^2$ 个；为零时，特征标为 $\psi$ 的各阶在 $P_0$ 上全部为零。`examples/staggered_dimer_sw.weyl` 会报告并核对这条选择定则。
 :::
 
 ### 布里渊区函数的点群不可约表示

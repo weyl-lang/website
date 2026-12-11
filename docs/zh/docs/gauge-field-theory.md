@@ -32,12 +32,12 @@ $$H_{\mathrm{KS}} = \frac{g^2}{2a^{d-2}} \sum_{\ell \in E(\Lambda)} \sum_{a=1}^{
 
 其中二次 Casimir 算符 $\sum_a (E^a_\ell)^2$ 在 Peter–Weyl 表示基 $|R, m_L, m_R\rangle_\ell$ 下严格对角，本征值为 $C_2(R)$。
 
-| 规范理论 | 链空间 $\mathcal{H}_\ell$ | 电场项 | 磁场格面项 | Weyl 支持阶段 |
+| 规范理论 | 链空间 $\mathcal{H}_\ell$ | 电场项 | 磁场格面项 | Weyl 支持 |
 | :--- | :--- | :--- | :--- | :--- |
-| $\mathbb{Z}_2$ Toric / LGT | $\mathbb{C}^2$（`qubit`） | $-h\sum_\ell \sigma^x_\ell$ | $-J\sum_p \prod_{\ell\in\partial p}\sigma^z_\ell$ | Phase 1（`weyl-canonical` Pauli） |
-| $\mathbb{Z}_N$ 时钟 LGT | $\mathbb{C}^N$（`qudit<ℤ_N>`） | $-\frac{g^2}{2}\sum_\ell (X_\ell + \text{h.c.})$ | $-\frac{1}{2g^2}\sum_p (B_p + \text{h.c.})$ | Phase 1–2（`weyl-topo` 阿贝尔 $D(G)$） |
-| 有限非阿贝尔（$S_3, D_4$） | $\mathbb{C}[G]$（`qudit<G>`） | $-\sum_v A_v$ / Casimir 项 | $-\sum_p B_p$ | Phase 2（`weyl-topo` + `weyl-lean`） |
-| 连续 $SU(N)$ KS | $\bigoplus_R V_R \otimes V_R^*$ | $\frac{g^2}{2}\sum_\ell C_2(R_\ell)$ | $-\frac{1}{2g^2}\sum_p (\operatorname{Tr} U_p + \text{h.c.})$ | Phase 3（`Rep(G)` 截断不可约表示） |
+| $\mathbb{Z}_2$ Toric / LGT | $\mathbb{C}^2$（`qubit`） | $-h\sum_\ell \sigma^x_\ell$ | $-J\sum_p \prod_{\ell\in\partial p}\sigma^z_\ell$ | `weyl-canonical` Pauli 代数 |
+| $\mathbb{Z}_N$ 时钟 LGT | $\mathbb{C}^N$（`qudit<ℤ_N>`） | $-\frac{g^2}{2}\sum_\ell (X_\ell + \text{h.c.})$ | $-\frac{1}{2g^2}\sum_p (B_p + \text{h.c.})$ | `weyl-topo` `Qudit<ℤ_N>` |
+| 有限非阿贝尔（$S_3, D_4$） | $\mathbb{C}[G]$（`qudit<G>`） | $-\sum_v A_v$ / Casimir 项 | $-\sum_p B_p$ | `weyl-topo` `Qudit<G>`，量子双格点模型 |
+| 连续 $SU(N)$ KS | $\bigoplus_R V_R \otimes V_R^*$ | $\frac{g^2}{2}\sum_\ell C_2(R_\ell)$ | $-\frac{1}{2g^2}\sum_p (\operatorname{Tr} U_p + \text{h.c.})$ | 不支持；`weyl-rep` 仅提供精确 SU(2) 重耦合 |
 
 ## 高斯定律作为静态类型不变量
 
@@ -49,17 +49,7 @@ $$G_v^g |\psi\rangle = |\psi\rangle \quad (\forall g \in G, \; \forall v \in V(\
 
 在 `weyl-types` 中，每个算符表达式在编译期即推导五元组类型 `Op<Space, Charge, Herm, Grade, Support>`，全程只操作单胞符号模板，绝不构造稠密矩阵。其中 `Charge` 分量在 Pauli 代数下通过与稳定子的辛内积（位运算）直接算出违反模式（症状）并映射到任意子标签，对一般群 $G$ 则由 `Rep(G)` 追踪共轭类与中心化子不可约表示。一旦声明 `conserves A_v` 或限定扇区 `A_v = +1`，类型器便在全部平移轨道上静态检查 $[A_v, \mathcal{O}] = 0$；对有能隙边界 $\partial\Lambda$ 上的微扰，边界一致性规则还会进一步检验其体净荷能否被已声明的边界凝聚子群（如粗糙边界的 $\{1, e\}$）吸收。
 
-::: warning 编译期捕获高斯定律与谱前提违反
-若用户误将未微扰能隙参数设为连续实数导致 pCUT 谱不等间距，或构造了不守恒规范荷的算符，`weylc` 在进入 KIR 前即给出结构化诊断并阻止编译：
-```text
-error[E0412]: pCUT requires a provably equidistant unperturbed spectrum
-  --> toric_boundary.weyl:6:8
-   |  given  J : real number
-   |  excitation energies of H₀ are {2 (P_i), 2J (A_v), 2J (B_p)}: J is a continuous symbol,
-   |  so no common energy quantum exists for all J
-   = help: write `given J : positive integer` (assumption A3), or use epCUT (planned for Phase 2)
-```
-:::
+已声明的守恒或边界凝聚无法吸收的规范荷，以及 $H_0$ 不存在可证公共能量量子的 pCUT 展开（[`E0412`](./pcut-perturbation#等间距谱前提的静态检查-t-pcut)），都在进入 KIR 前被拒绝。
 
 ## 规范化组合子与正规形等价证明
 

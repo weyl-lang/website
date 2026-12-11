@@ -34,10 +34,10 @@ where the quadratic Casimir $\sum_a (E^a_\ell)^2$ is diagonal in the Peter–Wey
 
 | Theory | Link Space $\mathcal{H}_\ell$ | Electric Term | Magnetic Term | Weyl Support |
 | :--- | :--- | :--- | :--- | :--- |
-| $\mathbb{Z}_2$ Toric / LGT | $\mathbb{C}^2$ (`qubit`) | $-h\sum_\ell \sigma^x_\ell$ | $-J\sum_p \prod_{\ell\in\partial p}\sigma^z_\ell$ | Phase 1 (`weyl-canonical` Pauli) |
-| $\mathbb{Z}_N$ Clock LGT | $\mathbb{C}^N$ (`qudit<ℤ_N>`) | $-\frac{g^2}{2}\sum_\ell (X_\ell + \text{h.c.})$ | $-\frac{1}{2g^2}\sum_p (B_p + \text{h.c.})$ | Phase 1–2 (`weyl-topo` abelian $D(G)$) |
-| Finite Non-Abelian ($S_3, D_4$) | $\mathbb{C}[G]$ (`qudit<G>`) | $-\sum_v A_v$ / Casimir penalty | $-\sum_p B_p$ | Phase 2 (`weyl-topo` + `weyl-lean`) |
-| Continuous $SU(N)$ KS | $\bigoplus_R V_R \otimes V_R^*$ | $\frac{g^2}{2}\sum_\ell C_2(R_\ell)$ | $-\frac{1}{2g^2}\sum_p (\operatorname{Tr} U_p + \text{h.c.})$ | Phase 3 (`Rep(G)` truncated irreps) |
+| $\mathbb{Z}_2$ Toric / LGT | $\mathbb{C}^2$ (`qubit`) | $-h\sum_\ell \sigma^x_\ell$ | $-J\sum_p \prod_{\ell\in\partial p}\sigma^z_\ell$ | `weyl-canonical` Pauli algebra |
+| $\mathbb{Z}_N$ Clock LGT | $\mathbb{C}^N$ (`qudit<ℤ_N>`) | $-\frac{g^2}{2}\sum_\ell (X_\ell + \text{h.c.})$ | $-\frac{1}{2g^2}\sum_p (B_p + \text{h.c.})$ | `weyl-topo` `Qudit<ℤ_N>` |
+| Finite Non-Abelian ($S_3, D_4$) | $\mathbb{C}[G]$ (`qudit<G>`) | $-\sum_v A_v$ / Casimir penalty | $-\sum_p B_p$ | `weyl-topo` `Qudit<G>`, quantum-double lattice |
+| Continuous $SU(N)$ KS | $\bigoplus_R V_R \otimes V_R^*$ | $\frac{g^2}{2}\sum_\ell C_2(R_\ell)$ | $-\frac{1}{2g^2}\sum_p (\operatorname{Tr} U_p + \text{h.c.})$ | Not supported; `weyl-rep` provides exact SU(2) recoupling only |
 
 ## Gauss's Law as a Static Type Invariant
 
@@ -49,17 +49,7 @@ in the continuous case with static background charge $Q^a_v$. A physical observa
 
 In `weyl-types`, every operator expression carries a five-tuple type `Op<Space, Charge, Herm, Grade, Support>` inferred symbolically on unit-cell templates—never by constructing dense matrices. The `Charge` component tracks the syndrome (stabilizer violation pattern) via symplectic inner products for Pauli algebras, or via conjugacy-class and centralizer-irrep labels for general `Rep(G)`. Declaring `conserves A_v` (or marking a sector `A_v = +1`) instructs the type checker to verify $[A_v, \mathcal{O}] = 0$ statically across all lattice translations; for perturbations on a gapped boundary $\partial\Lambda$, the boundary consistency rule likewise checks whether the net bulk charge of a boundary operator is absorbable by the declared condensed subgroup (for example, $\{1, e\}$ on a rough boundary).
 
-::: warning Compile-Time Violation of Gauss's Law or Spectrum Preconditions
-If a user declares a gauge-invariant observable or an equidistant pCUT expansion with an invalid parameter or uncompensated charge, `weylc` rejects the program statically before entering KIR:
-```text
-error[E0412]: pCUT requires a provably equidistant unperturbed spectrum
-  --> toric_boundary.weyl:6:8
-   |  given  J : real number
-   |  excitation energies of H₀ are {2 (P_i), 2J (A_v), 2J (B_p)}: J is a continuous symbol,
-   |  so no common energy quantum exists for all J
-   = help: write `given J : positive integer` (assumption A3), or use epCUT (planned for Phase 2)
-```
-:::
+A gauge charge that a declared conservation or boundary condensate cannot absorb is rejected before KIR, as is a pCUT expansion whose $H_0$ has no provable common energy quantum ([`E0412`](./pcut-perturbation#equidistant-spectrum-precondition-t-pcut)).
 
 ## Gauging Combinators and Normal-Form Equivalence
 

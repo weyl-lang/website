@@ -35,17 +35,18 @@ expand H_eff ≔ pCUT of H around H₀
 
 `expand … of H around H₀` 确定了拆分：$V = H - H_0$，逐项计算。各项按规范算符与求和域匹配，与书写方式无关，因此 `define H ≔ H₀ + V`、展开后的单个求和式、在两处都写出 `Z` 的求和式得到的拆分完全相同。$H$ 中没有的 $H_0$ 项以相反符号进入 $V$。不是参数多项式的系数（如 `Z / J`、`cos(θ) Z`）绝不会被舍入成 $\pm 1$，而是被标记为独立的符号占位，下游求值器因此会失败关闭，不会用错误的耦合常数计算。混合 Pauli 分次与含加法的乘积须先展开，不会被悄悄当作单位项降级。一个文件可以写多条 `expand`，每条各自降级为独立的 `SirModel`（`lower_sir_for_expand`），第二个展开永远不会用第一个展开的 $H_0$/$V$ 拆分来求值。
 
-在编译阶段，规则 `T-Pcut` 无需展开任何希尔伯特空间矩阵即可静态验证全部前提。首先，编译器在每个区域类代表元上执行 $O(C \cdot T_0^2 \cdot R^d)$ 次辛内积检查，确认 $H_0$ 各项两两对易，一旦发现不对易项立即报错 `E0413`。接着，由 $H_0$ 中每项平方为 $1$ 且系数为整数证明存在唯一能量量子，从而确定 $\varepsilon_0 = 2$ 与 $Q = N_m + J N_e$。最后，由微扰算符对稳定子的翻转掩码直接推导出有限的 $T_n$ 分解及允许的 $\Delta Q$ 集合：$\sigma^x_{d_i} \mapsto \{-2, 0, +2\}$、$\sigma^z_{d_i} \mapsto \{-J, +J\}$、$\sigma^z_{h_i} \mapsto \{-2J, 0, +2J\}$。整数系数是实现上的限制：可公度的有理系数（如 $J = 3/2$，取 $\varepsilon_0 = 1$）同样存在公共能量量子，但 `T-Pcut` 目前尚不接受。
+在编译阶段，规则 `T-Pcut` 无需展开任何希尔伯特空间矩阵即可静态验证全部前提。首先，编译器在每个区域类代表元上执行 $O(C \cdot T_0^2 \cdot R^d)$ 次辛内积检查，确认 $H_0$ 各项两两对易，一旦发现不对易项立即报错 `E0413`。接着，由 $H_0$ 中每项平方为 $1$ 且系数为整数证明存在唯一能量量子，从而确定 $\varepsilon_0 = 2$ 与 $Q = N_m + J N_e$。最后，由微扰算符对稳定子的翻转掩码直接推导出有限的 $T_n$ 分解及允许的 $\Delta Q$ 集合：$\sigma^x_{d_i} \mapsto \{-2, 0, +2\}$、$\sigma^z_{d_i} \mapsto \{-J, +J\}$、$\sigma^z_{h_i} \mapsto \{-2J, 0, +2J\}$。整数系数是实现上的限制：可公度的有理系数（如 $J = 3/2$，取 $\varepsilon_0 = 1$）同样存在公共能量量子，但 `T-Pcut` 不接受。
 
 如果把 `J` 改为连续实数，`weylc check` 会直接拒绝并给出修复建议：
 
 ```bash
 error[E0412]: pCUT requires a provably equidistant unperturbed spectrum
-  --> toric_boundary.weyl:6:8
-   |  given  J : real number
-   |  excitation energies of H₀ are {2 (P_i), 2J (A_v), 2J (B_p)}:
-   |  J is a continuous symbol, so no common energy quantum exists for all J
-   = help: write `given J : positive integer` (assumption A3), or use epCUT (planned for Phase 2)
+  --> examples/toric_boundary.weyl:17:15
+   |
+17 | define H₀ ≔ − J Σ_v A_v − J Σ_p B_p − Σ_i P_i
+   |               ^^^^^^^^^ term `A` carries non-integer coupling `J (continuous real)`; no common energy quantum exists
+   | [T-Pcut] coupling `J (continuous real)` on `A` is continuous, so H₀ eigenvalues are not provably integer multiples of a single quantum ε₀
+   = help: declare the coupling as `positive integer` (assumption A3), or use epCUT (planned for Phase 2)
 ```
 
 ## `weyl-series` 中的流方程系数递归
@@ -91,7 +92,7 @@ the chamber crosses a wall: 1 + (-1)*J vanishes at J = 1, inside the chamber (1/
 
 这个模块有三重核验：能量取整数时，每个流函数与 pCUT 逐项相同（$\{\pm 1, \pm 2\}$ 上长度不超过 5 的全部 1364 条序列）；在上面的双能隙谱上，对角元与教科书的 Rayleigh–Schrödinger 微扰论（由另一套递推独立算出）一致到 5 阶；在简并能级上，二阶与三阶等于 Schrieffer–Wolff 公式。
 
-::: warning 尚不能从源码触达
+::: warning 不能从源码触达
 `effective_hamiltonian` 作用在有限矩阵上，还没有接到团簇展开与前端：`given J : real number` 之后写 `expand … pCUT` 仍会以 `E0412` 停下。
 :::
 
@@ -140,9 +141,9 @@ verdict [oracle.sw_spectrum]: Pass
 
 （较长的方括号在此用 `…` 省略。）在半满的 Néel 构型上，二阶系数为每个构型 $-2t^2/U$，即超交换 $J = 4t^2/U$；四阶系数重现精确单重态能量的展开 $-4t^2/U + 16t^4/U^3$。
 
-`compare H_eff with exact spectrum` 降为 `oracle.sw_spectrum` 这一 pass。裁判与展开不共享任何代码：它用自己的 Jordan–Wigner 符号把 $H$ 与 $H_{\text{eff}}$ 的每个系数重建为 Fock 空间上的矩阵，并在两个 63 位素数的模算术下精确检查每个系数与 $H_0$ 对易，以及在每个对称块内逐阶成立 $\operatorname{Tr} H^k = \operatorname{Tr} H_{\text{eff}}^k$（$k \le 4$）。迹恒等式是等谱的必要条件，不是充分条件。把一个四阶系数改动 1、去掉二阶项、或把裸跃迁放回一阶，都会被拒绝，分别报告 `first_bad_order` 为 4、2 以及块对角性失败。
+`compare H_eff with exact spectrum` 降为 `oracle.sw_spectrum` 这一 pass。裁判与展开不共享任何代码：它用自己的 Jordan–Wigner 符号把 $H$ 与 $H_{\text{eff}}$ 的每个系数重建为 Fock 空间上的矩阵，并在多个 63 位素数的模算术下精确检查每个系数与 $H_0$ 对易，以及在每个对称块内逐阶成立 $\operatorname{Tr} H^k = \operatorname{Tr} H_{\text{eff}}^k$（$k \le 4$）。声明了对称性时，还对每个群元 $g$ 检查 $\operatorname{Tr} g\,H^k$，有自旋转动时再乘以 $\vec S^2$ 的幂，因此能级还必须落在正确的不可约表示和自旋多重态里。超过 20 个模或含玻色子的簇逐个低能流形检查。另有足迹检查，拒绝任何无法由微扰项连通链产生的单项式。迹恒等式是等谱的必要条件，不是充分条件。把一个四阶系数改动 1、去掉二阶项、或把裸跃迁放回一阶，都会被拒绝，分别报告 `first_bad_order` 为 4、2 以及块对角性失败。
 
-目前的限制：一维簇、至多 16 个费米子模；被展开的模型中不能有玻色子；尚未与其他 Schrieffer–Wolff 程序在公共算例上对比。
+簇可以是链、环，或正方、三角、蜂窝晶格的一块，至多 64 个费米子模和 64 个玻色子模；$H - H_0$ 的每一项对恰好一个实参数线性。没有与其他 Schrieffer–Wolff 程序在公共算例上对比。
 
 ## 连通团簇展开（LCE）与素数域重建
 
@@ -177,14 +178,14 @@ Weyl 在启动团簇求和**之前**就根据所有允许路径与嵌入数的�
 
 $$D(x) = \frac{d}{dx} \ln \Delta(x) = \frac{-z\nu}{x - x_c} + \text{解析项} \implies \operatorname{Res}_{x = x_c} D(x) = +z\nu.$$
 
-执行 `estimate (x_c, zν) from Δ by dlog-Padé in x` 时，`weyl-series` 在 $\mathbb{Q}$ 上用秩揭示消元构造 $D(x)$ 的 $[L/M]$ 有理逼近族（$M \ge 1$，$L + M \le n - 1$）。对每个候选逼近式，求解器先规范化分母常数项 $Q(0) = 1$，在提取极点**之前**约去 $\gcd(P, Q)$，并拒绝不满足 $L + M$ 阶原级数匹配条件的秩亏候选式。随后执行伪极点过滤，剔除含 Froissart 偶极（极点与零点距离过近）或在 $(0, x_c)$ 区间内出现非物理奇点的缺陷逼近式，最终汇总存活的对角与近对角 $[L/M]$ 族，给出 $(x_c, z\nu)$ 及其族内离散度。
+`estimate (x_c, zν) from Δ by dlog-Padé in x` 在 $\mathbb{Q}$ 上精确构造 $D(x)$ 的全部 $[L/M]$ 逼近式（$M \ge 1$，$L + M \le n - 1$），取扩展 Euclid 算法给出的最低次有理重建。每个逼近式在定位极点之前约去 $\gcd(P, Q)$ 并规范化为 $Q(0) = 1$；不满足 $QD - P = O(x^{L+M+1})$ 的候选被拒绝，约化后相同的只计一次。在物理半径上或以内有近乎相消的极点–零点对的逼近式视为缺陷而丢弃。最近正实极点处留数非正的逼近式描述的是发散而非能隙闭合，直接拒绝，不改取更远的极点。存活族的离散度只衡量逼近式之间的一致程度，不是 $x_c$ 的误差界。
 
 | 逼近子 $[L/M]$ | 极点 $x_c$（Stage A，$\kappa=0$） | 留数 $z\nu$（Stage A） | Stage B 典型表现（$n = 10$，$\kappa \neq 0$） |
 | --- | --- | --- | --- |
 | $[0/1]$ | $1$（精确） | $1$（精确） | 低阶基线，对次领头修正敏感 |
 | $[4/5]$ | $1$（约去 gcd 后） | $1$（约去 gcd 后） | 近对角主力估计 $(x_c, z\nu)$ |
 | $[5/4]$ | $1$（约去 gcd 后） | $1$（约去 gcd 后） | 与 $[4/5]$ 配对衡量 `PadeSpread` |
-| $[3/6]$ | $1$（约去 gcd 后） | $1$（约去 gcd 后） | 纳入前检测并剔除 Froissart 偶极 |
+| $[3/6]$ | $1$（约去 gcd 后） | $1$（约去 gcd 后） | 极点–零点近乎相消时丢弃 |
 
 ### 固定 $\kappa$ 的 Stage B 临界估计（`total_order_slice`）
 

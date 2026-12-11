@@ -67,6 +67,8 @@ pub struct Applied {
 
 E-Graph 内部饱和由三条核心规则驱动。`pauli-mul` 负责合并相邻同格点因子（如 $X_s X_s \leftrightarrow 1$、$X_s Y_s \leftrightarrow i Z_s$、$Y_s X_s \leftrightarrow -i Z_s$），并在图中同时生成化简后的 `Word` 与相位节点 `I1`/`I2`/`I3`。不同格点上的因子交由 `sort-disjoint` 按结合-交换律（AC）重排，即 $A_s B_t \leftrightarrow B_t A_s$（$s \neq t$）；针对 Majorana 与 CAR 费米子扩展，则依分次对易律引入 $-1$ 相位节点 `I2` 并记录逆序符号。与此同时，`phase-flatten` 将嵌套在乘积内部的 `I1`/`I2`/`I3` 持续提升至最外层，并按 $\mathbb{Z}_4$ 模 4 折叠（例如 `i(neg(w))` $\leftrightarrow$ `neg-i(w)`），确保相位始终归一化为唯一的外层包装。
 
+零算符是吸收且终结的：`zero-absorb` 把任何含零参数的字、相位、伴随或括号并入 `Zero`；零类不透明——节点一旦有零子类，其他规则不再改写它，零类本身也不再被展开。吸收之后零类含有自身的父节点（$0 = 0 \cdot X$），若继续展开，会把零类反馈给自身，单次迭代内无界增长。同理，`word-flatten` 直接删去单位因子，而不把它的其他写法（$1 = 1 \cdot 1$）拼接进来。提取时零与单位元（二者都是空字）分开标记：即使饱和在上限处停下、吸收尚未传到父节点，含零因子的项也提取为 `Zero`。未求值的伴随或括号永远不会提取成字，其计数饱和而不回绕。
+
 ### 2. SIR 模板级规范改写规则（`KNOWN_RULES`）
 
 在 E-Graph 提取之后，模型级改写流水线进一步应用记录在 `weyl-egraph/src/proof.rs` 中的规范规则：
@@ -142,7 +144,7 @@ pub enum RewriteRejection {
 }
 ```
 
-核验器在每次重写时都会执行两项不可绕过的运行时检查（对应 [类型系统](./type-theory) §8 中的**猜想 2：重写保持性**；这属于每次重写的运行时检查，而非静态元定理）。首先是精确正规形差为零的比对：核验器把改写前后的 `SirModel` 分别按 `NormalKey` 展开为精确参数多项式 `ParamPoly` 的线性组合，逐键确认 $M_{\text{before}} - M_{\text{after}} \equiv 0$，任何数值裁判（如 ED 一致性）都**绝不能**替代这一精确核验：
+核验器在每次重写时都会执行两项不可绕过的运行时检查（保持性对 Pauli 重写与项流合并的模型已在 Lean 中证明，见[类型系统](./type-theory#_8-1-lean-中证明的结果) §8.1；e-graph 重写本身逐次检查）。首先是精确正规形差为零的比对：核验器把改写前后的 `SirModel` 分别按 `NormalKey` 展开为精确参数多项式 `ParamPoly` 的线性组合，逐键确认 $M_{\text{before}} - M_{\text{after}} \equiv 0$，任何数值裁判（如 ED 一致性）都**绝不能**替代这一精确核验：
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]

@@ -86,7 +86,7 @@ error[E0520]: `Δ` transforms as B1g of 4/mmm, not as A1g of 4/mmm
 
 `C₂⊥` 指垂直于 $z$ 的二重自旋轴，但没有说明是哪一根：只有同时声明 `spin rotations about z`、使所有这样的轴等价时才接受，否则须写 `C₂x` 或 `C₂y`（`E0520`）。连续转动由有限替身承载：绕 $z$ 的 $C_4$，或当自旋槽出现 `C₃z`、`C₆z`（使自旋纤维取六角基）时的 $C_6$。替身在自旋指标数少于其阶数的张量上与 $SO(2)$ 一致，指标更多的项或张量报未判定（`E0520`/`E0530`）。色散为单带或自旋 ½ 二重态时在自旋群下可判定，包括非对角自旋项（Rashba、Dresselhaus、`σˣ` 交换）；标签更多时，其轨道或子格变换未声明，`invariant under 𝒢` 报 `E0520`（未判定）。在六角基下动量写作 `k_1`、`k_2`、`k_3`（见 [群表示论](./representation-theory)）。
 
-把 `[C₂⊥ ‖ C₄z]` 换成 `[E ‖ C₄z]` 得到铁磁体的群：此时 `Mᶻ = 0` 被拒绝，$d$ 波自旋电导被禁止。除内置物理词汇（磁化、电极化、轨道磁矩、电导率与自旋电导率）外，`response of J_a to F_b in ρ` 现已支持任意已声明的算符与张量，且可从实空间格点哈密顿量经 `fourier of H_r` 态射端到端推导色散与选择定则；点群覆盖全部 32 个晶体学点群，六角与三角晶系取六角格基（见 [群表示论](./representation-theory)）。下面第 3–7 节描述的是编译器尚不接受的设计。
+把 `[C₂⊥ ‖ C₄z]` 换成 `[E ‖ C₄z]` 得到铁磁体的群：此时 `Mᶻ = 0` 被拒绝，$d$ 波自旋电导被禁止。除内置物理量（磁化、电极化、轨道磁矩、电导率与自旋电导率）外，`response of J_a to F_b in ρ` 接受任意已声明的算符或张量；`fourier of H_r` 从实空间格点哈密顿量推导色散与选择定则。32 个晶体学点群全部支持，六角与三角晶系取六角格基（[群表示论](./representation-theory)）。下面第 3–7 节描述的是编译器不接受的设计。
 
 ## 3. Rashba 与 Dresselhaus 自旋轨道耦合及持续自旋螺旋 <Badge type="warning" text="设计稿" />
 
@@ -271,17 +271,9 @@ pub unsafe extern "C" fn llgs_rhs_kernel(
 }
 ```
 
-运行 `weylc` 对自旋电子学模型执行静态类型检查、ED 裁判交叉验证，以及（Draft 状态的 LLVM AOT 路径下的）MLIR 构建。其中 `check` 目前可用；下面的 `build` 调用是**规划中的**命令行接口（如 [Cranelift JIT、LLVM AOT 与 FFI](./llvm-cranelift) 所述，当前 CLI 尚无 `weylc build` 子命令）：
+`weylc` 不下沉 LLG 动力学：上面的内核是手写的，没有对应的 `TirKernel`。文件通过检查时，`weylc check` 只输出一行，否则输出诊断：
 
-```bash
+```console
 $ weylc check spintronics_psh_dmi.weyl
-  [ok] H_R, H_D       : Op[Even; 0; 𝒯-even ∧ 𝒫-odd; Herm; local] @ (Exact, ∅)
-  [ok] [H, Q_PSH] = 0 : verified by exact symbolic kernel at α_R = β_D
-  [ok] Moriya rule    : D_{ij} inferred as Zero under 𝒫_{O_{ij}} ∈ 𝒢
-  [ok] H_int (HP)     : bosonic expansion tagged Trunc(O(1/S²)) (Dickson basis: {S⁻²})
-  [ok] σˢ_xy          : allowed under 𝒯, uncertainty < 10⁻⁴ @ Epi{BZ-Grid(256×256)}
-
-$ weylc build spintronics_llgs.weyl --target mlir-llvm --verify-ed L=4x4   # 规划中的 CLI，尚未实现
-  [ok] ED referee     : max |Δω_magnon| = 2.41e-5 (consistent with Trunc(O(1/S²)))
-  [ok] AOT kernel     : emitted target/llgs_rhs_kernel.so (AVX-512 vectorized)
+ok: `spintronics_psh_dmi.weyl` passed all static checks
 ```

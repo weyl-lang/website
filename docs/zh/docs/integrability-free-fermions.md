@@ -41,7 +41,7 @@ $$H_{\mathrm{KC}} = i \sum_{j=1}^L \gamma_{2j-1}\gamma_{2j} + i\lambda \sum_{j=1
 
 在开边界的拓扑相（$\lambda > 1$）中，两端 Majorana 算符 $\gamma_1$ 与 $\gamma_{2L}$ 与体相指数解耦，形成受拓扑保护的零能边界模。同一技巧也推广至二维蜂窝晶格上的 Kitaev 蜂窝模型 $H_{\mathrm{KH}} = -\sum_{\alpha \in \{x,y,z\}} J_\alpha \sum_{\langle i,j\rangle_\alpha} \sigma^\alpha_i \sigma^\alpha_j$：为每个格点引入 4 个 Majorana 费米子 $\sigma^\alpha_j = i b^\alpha_j c_j$ 并施加局域 $\mathbb{Z}_2$ 规范约束 $D_j = b^x_j b^y_j b^z_j c_j = +1$，键算符 $u_{ij} = i b^\alpha_i b^\alpha_j = \pm 1$ 便与 $H_{\mathrm{KH}}$ 严格对易，从而把每个磁通扇区约化为自由巡游的 $c_j$ Majorana 费米子。
 
-在 Weyl Phase 2 的 `weyl-canonical` 中，Majorana 字与 Pauli 串共用同一 `GradedAlgebra` trait：字以有序格点-味指标列表存储，乘法通过有序归并并统计逆序数给出 $(-1)^{\mathrm{inv}}$ 费米符号，重复指标按 $\gamma_a^2 = \mathbb{1}$ 直接相消。
+在 `weyl-canonical` 中，Majorana 字与 Pauli 串共用同一 `GradedAlgebra` trait：字以有序格点-味指标列表存储，乘法通过有序归并并统计逆序数给出 $(-1)^{\mathrm{inv}}$ 费米符号，重复指标按 $\gamma_a^2 = \mathbb{1}$ 直接相消。
 
 在表层语言中，`fermion`、`boson` 与 `Majorana` 三种场共用同一个精确正规形，即分次张量积 CAR ⊗ CCR（Majorana 模记作它自己的费米子模上的 $\gamma = c + c^\dagger$）。`define` 的厄米性与每一条括号声明都由它算出：
 
@@ -106,7 +106,7 @@ claim  [χ_i, S⁺_j] = 0
 
 正规形的上限是 65536 项、耦合幂次 4096。超出上限的乘积（例如不同格点上的四个 `spin-32` 分量，或嵌套幂次 `(t χ_0)¹²⁸`）不会被展开。两个模算符的括号此时未判定，`[A, B] = 0` 以 `E0340` 失败；其余声明退回到[类型论](./type-theory)的类型规则，这些规则可能拒绝它们无法证明的恒等式。
 
-<Badge type="warning" text="设计稿" /> Kitaev 蜂窝模型的规范固定解法（磁通扇区与投影 $D_j = +1$）目前还无法表达；被检查的只是上面的算符代数。
+<Badge type="warning" text="设计稿" /> Kitaev 蜂窝模型的规范固定解法（磁通扇区与投影 $D_j = +1$）无法表达；被检查的只是上面的算符代数。
 
 ## Bogoliubov–de Gennes（BdG）动量空间对角化
 
@@ -194,45 +194,39 @@ $ weylc run examples/toric_boundary.weyl
 [pade.dlog]      [0/1] approximant: x_c = 1.000000, zν = 1.000000 (tag: Epi{PadeSpread(dlog-Padé)})
 ```
 
-### 内核架构：`GradedAlgebra` 与 `FreeFermionOracle`
+### 内核：`MajoranaWord` 与 `FreeFermionOracle`
 
-在 `weyl-canonical` 与 `weyl-oracle` 内部，Majorana 正规形归约与精确有理级数比对全程不涉及任何浮点运算：
+Majorana 乘法与自由费米子比对都不用浮点。`MajoranaAlgebra` 通过下面的乘法实现 [`GradedAlgebra`](./symbolic-cas)：
 
 ```rust
-// weyl-canonical: 统一承载 Pauli（Phase 1）与 Majorana（Phase 2）的分次代数 trait
-pub trait GradedAlgebra: Clone + Ord {
-    fn mul_canonical(&self, rhs: &Self) -> (PhaseZ4, Self);
-    fn parity(&self) -> Grade; // Pauli 恒为 Even；Majorana 字按长度奇偶性判定
-}
-
-// Majorana 乘法：归并有序模式列表，统计逆序数得 (-1)^inv 符号，并按 gamma_a^2 = 1 相消
-pub fn majorana_mul(lhs: &[u32], rhs: &[u32]) -> (i8, Vec<u32>) {
-    let (mut sign, mut out) = (1i8, Vec::with_capacity(lhs.len() + rhs.len()));
-    let (mut i, mut j) = (0, 0);
-    while i < lhs.len() && j < rhs.len() {
-        match lhs[i].cmp(&rhs[j]) {
-            std::cmp::Ordering::Less => { out.push(lhs[i]); i += 1; }
-            std::cmp::Ordering::Greater => {
-                if (lhs.len() - i) % 2 == 1 { sign = -sign; }
-                out.push(rhs[j]); j += 1;
-            }
-            std::cmp::Ordering::Equal => {
-                if (lhs.len() - i - 1) % 2 == 1 { sign = -sign; }
-                i += 1; j += 1; // gamma_a^2 = 1 相消
+// weyl-canonical: γ_A · γ_B for sorted mode lists A, B
+impl MajoranaWord {
+    pub fn mul_word(&self, rhs: &Self) -> (Phase, Self) {
+        let a: SmallVec<[u32; 8]> = self.indices().collect();
+        let b: SmallVec<[u32; 8]> = rhs.indices().collect();
+        let mut out = Vec::with_capacity(self.bytes.len() + rhs.bytes.len());
+        let (mut i, mut j, mut odd) = (0, 0, false);
+        while i < a.len() || j < b.len() {
+            if j == b.len() || (i < a.len() && a[i] < b[j]) {
+                out.extend_from_slice(&a[i].to_be_bytes());
+                i += 1;
+            } else {
+                let equal = i < a.len() && a[i] == b[j];
+                odd ^= (a.len() - i - usize::from(equal)) % 2 == 1;
+                if equal { i += 1 } else { out.extend_from_slice(&b[j].to_be_bytes()) }
+                j += 1;
             }
         }
+        (if odd { Phase::MinusOne } else { Phase::One }, Self { bytes: out })
     }
-    out.extend_from_slice(&lhs[i..]);
-    out.extend_from_slice(&rhs[j..]);
-    (sign, out)
 }
 
-// weyl-oracle: Stage A 零容差精确有理数级数裁判
-pub fn verify_tfim_series(
-    pcut_e0: &[Rational],
-    pcut_hoppings: &BTreeMap<usize, Vec<Rational>>,
-    max_order: usize,
-) -> Result<(), OracleFailure>;
+// weyl-oracle: closed-form rational coefficients of the 1D TFIM
+impl FreeFermionOracle {
+    pub fn exact_e0_coeff(order: u32) -> Rational;                 // −binom(1/2, m)², order = 2m
+    pub fn exact_hopping_coeff(delta: i32, order: u32) -> Rational; // Fourier coefficient of ω(k)
+    pub fn exact_gap_coeff(order: u32) -> Rational;                // ω(0) = 2(1 − x)
+}
 ```
 
 ### Weyl 裁判体系对照
@@ -240,7 +234,7 @@ pub fn verify_tfim_series(
 | 裁判类型 | 适用范围 | 精度 / 容差 | 对误差标签的影响 | 在 Weyl 中的核心职责 |
 | :--- | :--- | :--- | :--- | :--- |
 | **自由费米子精确裁判** | 1D TFIM / Kitaev / Stage A | 精确有理数 $\mathbb{Q}$（零容差） | 确证 `Exact` 级数系数 | 在 $O(x^{14})$ 全阶锁死 pCUT 与 KIR 正确性 |
-| **Yang–Baxter / Bethe** | XXZ / 一维 Hubbard | 精确 YBE + 高精度 Bethe 根 | 确证可积性与有限尺寸谱 | 交叉核验相互作用一维模型与 ED 扇区 |
+| **Yang–Baxter / Bethe**（设计稿） | XXZ / 一维 Hubbard | 精确 YBE + 高精度 Bethe 根 | 确证可积性与有限尺寸谱 | 交叉核验相互作用一维模型与 ED 扇区 |
 | **多扇区 ED 裁判** | 非可积 Stage B（有限 $J$） | Double-double（约 106 位尾数） | 永不升级为 `Exact` | 跨 `(k, W_e^top)` 扇区检验残差斜率 $r < L$ |
 | **Schrieffer–Wolff 谱裁判** | 费米子有限簇，`expand … ≔ SW of H around H₀` | 两个 63 位素数下的精确模算术 | 确证声明的余项阶数 | 逐对称块检查块对角性与 $\operatorname{Tr} H^k$ 恒等式 |
 | **dlog-Padé 外推** | 临界点 $(x_c, z\nu)$ | 精确 $\mathbb{Q}$ Padé + 族内离散度 | 始终为 `Epi{PadeSpread(dlog-Padé)}` | 从已验证级数提取相变点与临界指数 |

@@ -43,7 +43,7 @@ $$H_{\mathrm{KC}} = i \sum_{j=1}^L \gamma_{2j-1}\gamma_{2j} + i\lambda \sum_{j=1
 
 where for $\lambda > 1$ under open boundary conditions the end Majoranas $\gamma_1$ and $\gamma_{2L}$ decouple exponentially from the bulk, forming a topologically protected zero-energy fermion mode. The same construction extends to two dimensions in the **Kitaev honeycomb model**, $H_{\mathrm{KH}} = -\sum_{\alpha \in \{x,y,z\}} J_\alpha \sum_{\langle i,j\rangle_\alpha} \sigma^\alpha_i \sigma^\alpha_j$, which is solved exactly by introducing four Majorana fermions per site, $\sigma^\alpha_j = i b^\alpha_j c_j$, subject to the local $\mathbb{Z}_2$ gauge constraint $D_j = b^x_j b^y_j b^z_j c_j = +1$; the bond operators $u_{ij} = i b^\alpha_i b^\alpha_j = \pm 1$ commute with $H_{\mathrm{KH}}$, reducing each flux sector to free itinerant $c_j$ Majoranas.
 
-In Weyl's Phase 2 `weyl-canonical`, Majorana words share the same `GradedAlgebra` trait as Pauli strings: a word is stored as a sorted index list of site-flavor IDs, multiplication merges two sorted lists while counting inversions for the $(-1)^{\mathrm{inv}}$ sign, and duplicate indices cancel via $\gamma_a^2 = \mathbb{1}$.
+In `weyl-canonical`, Majorana words share the same `GradedAlgebra` trait as Pauli strings: a word is stored as a sorted index list of site-flavor IDs, multiplication merges two sorted lists while counting inversions for the $(-1)^{\mathrm{inv}}$ sign, and duplicate indices cancel via $\gamma_a^2 = \mathbb{1}$.
 
 In the surface language, `fermion`, `boson` and `Majorana` fields share one exact normal form, the graded tensor product CAR ⊗ CCR (a Majorana mode is $\gamma = c + c^\dagger$ on a fermion mode of its own). Hermiticity of a `define` and every bracket claim are computed from it:
 
@@ -108,7 +108,7 @@ A bare field name such as `Sᶻ` or `χ` stands for the generator at the default
 
 The normal form is bounded at 65536 terms and coupling powers up to 4096. A product past the budget (for instance four `spin-32` components on different sites, or nested powers `(t χ_0)¹²⁸`) is not expanded. A bracket of two mode operators is then not decided and `[A, B] = 0` fails with `E0340`; other claims fall back to the type rules of [Type Theory](./type-theory), which may then reject an identity they cannot prove.
 
-<Badge type="warning" text="Draft" /> The gauge-fixed solution of the Kitaev honeycomb model (flux sectors and the projection $D_j = +1$) is not expressible yet; only the operator algebra above is checked.
+<Badge type="warning" text="Draft" /> The gauge-fixed solution of the Kitaev honeycomb model (flux sectors and the projection $D_j = +1$) is not expressible; only the operator algebra above is checked.
 
 ## Bogoliubov–de Gennes (BdG) Diagonalization
 
@@ -196,46 +196,39 @@ $ weylc run examples/toric_boundary.weyl
 [pade.dlog]      [0/1] approximant: x_c = 1.000000, zν = 1.000000 (tag: Epi{PadeSpread(dlog-Padé)})
 ```
 
-### Kernel Architecture: `GradedAlgebra` and `FreeFermionOracle`
+### Kernel: `MajoranaWord` and `FreeFermionOracle`
 
-Inside `weyl-canonical` and `weyl-oracle`, Majorana canonicalization and exact series comparison are implemented with zero floating-point operations:
+Majorana products and the free-fermion comparison use no floating point. `MajoranaAlgebra` implements the [`GradedAlgebra`](./symbolic-cas) trait with:
 
 ```rust
-// weyl-canonical: unified trait for Pauli (Phase 1) and Majorana (Phase 2) words
-pub trait GradedAlgebra: Clone + Ord {
-    fn mul_canonical(&self, rhs: &Self) -> (PhaseZ4, Self);
-    fn parity(&self) -> Grade; // Even for Pauli; len % 2 for Majorana words
-}
-
-// Majorana multiplication merges sorted mode lists, counts inversions for (-1)^inv,
-// and cancels duplicate modes via gamma_a^2 = 1.
-pub fn majorana_mul(lhs: &[u32], rhs: &[u32]) -> (i8, Vec<u32>) {
-    let (mut sign, mut out) = (1i8, Vec::with_capacity(lhs.len() + rhs.len()));
-    let (mut i, mut j) = (0, 0);
-    while i < lhs.len() && j < rhs.len() {
-        match lhs[i].cmp(&rhs[j]) {
-            std::cmp::Ordering::Less => { out.push(lhs[i]); i += 1; }
-            std::cmp::Ordering::Greater => {
-                if (lhs.len() - i) % 2 == 1 { sign = -sign; }
-                out.push(rhs[j]); j += 1;
-            }
-            std::cmp::Ordering::Equal => {
-                if (lhs.len() - i - 1) % 2 == 1 { sign = -sign; }
-                i += 1; j += 1; // gamma_a^2 = 1 cancellation
+// weyl-canonical: γ_A · γ_B for sorted mode lists A, B
+impl MajoranaWord {
+    pub fn mul_word(&self, rhs: &Self) -> (Phase, Self) {
+        let a: SmallVec<[u32; 8]> = self.indices().collect();
+        let b: SmallVec<[u32; 8]> = rhs.indices().collect();
+        let mut out = Vec::with_capacity(self.bytes.len() + rhs.bytes.len());
+        let (mut i, mut j, mut odd) = (0, 0, false);
+        while i < a.len() || j < b.len() {
+            if j == b.len() || (i < a.len() && a[i] < b[j]) {
+                out.extend_from_slice(&a[i].to_be_bytes());
+                i += 1;
+            } else {
+                let equal = i < a.len() && a[i] == b[j];
+                odd ^= (a.len() - i - usize::from(equal)) % 2 == 1;
+                if equal { i += 1 } else { out.extend_from_slice(&b[j].to_be_bytes()) }
+                j += 1;
             }
         }
+        (if odd { Phase::MinusOne } else { Phase::One }, Self { bytes: out })
     }
-    out.extend_from_slice(&lhs[i..]);
-    out.extend_from_slice(&rhs[j..]);
-    (sign, out)
 }
 
-// weyl-oracle: zero-tolerance exact rational comparator for Stage A
-pub fn verify_tfim_series(
-    pcut_e0: &[Rational],
-    pcut_hoppings: &BTreeMap<usize, Vec<Rational>>,
-    max_order: usize,
-) -> Result<(), OracleFailure>;
+// weyl-oracle: closed-form rational coefficients of the 1D TFIM
+impl FreeFermionOracle {
+    pub fn exact_e0_coeff(order: u32) -> Rational;                 // −binom(1/2, m)², order = 2m
+    pub fn exact_hopping_coeff(delta: i32, order: u32) -> Rational; // Fourier coefficient of ω(k)
+    pub fn exact_gap_coeff(order: u32) -> Rational;                // ω(0) = 2(1 − x)
+}
 ```
 
 ### Verification Oracle Comparison
@@ -243,7 +236,7 @@ pub fn verify_tfim_series(
 | Oracle Type | Domain | Precision / Tolerance | Error Tag Impact | Primary Role in Weyl |
 | :--- | :--- | :--- | :--- | :--- |
 | **Free-Fermion Exact** | 1D TFIM / Kitaev / Stage A | Exact $\mathbb{Q}$ (zero tolerance) | Confirms `Exact` series coefficients | Locks pCUT & KIR correctness through $O(x^{14})$ |
-| **Yang–Baxter / Bethe** | XXZ / 1D Hubbard | Exact YBE + arbitrary-precision roots | Confirms integrability & spectra | Validates interacting 1D models & ED sectors |
+| **Yang–Baxter / Bethe** (Draft) | XXZ / 1D Hubbard | Exact YBE + arbitrary-precision roots | Confirms integrability & spectra | Validates interacting 1D models & ED sectors |
 | **Multi-Sector ED** | Non-integrable Stage B ($J < \infty$) | Double-double (~106-bit mantissa) | Never upgrades to `Exact` | Checks residual slope $r < L$ across `(k, W_e^top)` |
 | **Schrieffer–Wolff spectrum** | Fermion clusters, `expand … ≔ SW of H around H₀` | Exact modulo two 63-bit primes | Confirms the stated remainder order | Block diagonality and $\operatorname{Tr} H^k$ identities, sector by sector |
 | **dlog-Padé** | Critical point $(x_c, z\nu)$ | Exact $\mathbb{Q}$ Padé + family spread | Always `Epi{PadeSpread(dlog-Padé)}` | Extracts critical exponents from verified series |

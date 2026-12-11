@@ -24,7 +24,7 @@ and $S, T$ are the modular matrices satisfying unitarity, $T_{ab} = \theta_a \de
 
 | Regime | Weyl Representation | Anyon Labels | Quantum Dimension $d_a$ | Exact Arithmetic Field |
 | --- | --- | --- | --- | --- |
-| Abelian $D(G)$ (Phase 1) | Pre-metric group $(A, \theta)$, $A = G \times \hat{G}$ | $(g, \chi) \in G \times \hat{G}$ | $1$ | $\mathbb{Q}(\zeta_{\exp(G)})$ |
+| Abelian $D(G)$ | Pre-metric group $(A, \theta)$, $A = G \times \hat{G}$ | $(g, \chi) \in G \times \hat{G}$ | $1$ | $\mathbb{Q}(\zeta_{\exp(G)})$ |
 | Non-Abelian $D(G) \simeq \mathcal{Z}(\mathrm{Vec}_G)$ | Conjugacy classes & centralizer irreps | $([C], \pi \in \mathrm{Irr}(Z_G(r_C)))$ | $\|C\| \cdot \dim \pi$ | $\mathbb{Q}(\zeta_{\exp(G)})$ |
 | Twisted $D^\omega(G) \simeq \mathcal{Z}(\mathrm{Vec}_G^\omega)$ | 3-cocycle $\omega \in H^3(G, U(1))$ | Projective centralizer irreps | $\|C\| \cdot \dim \pi_\omega$ | $\mathbb{Q}(\zeta_n)$ |
 | General UMTC | Explicit $(N_{ab}^c, F_{d}^{abc}, R_c^{ab})$ | Finite index set $\mathcal{I}$ | Perron–Frobenius eigenvalue | Number field / cyclotomic |

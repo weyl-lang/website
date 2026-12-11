@@ -103,7 +103,7 @@ A `check` directive evaluates exact operator algebra on `Qudit<G>` for concrete 
 
 ## Solving `Ribbon(G)` Boundary Algebras (`solve`)
 
-To discover all consistent gapped boundaries from first principles, Weyl's Phase 2 `solve` engine solves polynomial consistency equations over the cyclotomic field $\mathbb{Q}(\zeta_n)$:
+To discover all consistent gapped boundaries from first principles, Weyl's `solve` solves polynomial consistency equations over the cyclotomic field $\mathbb{Q}(\zeta_n)$:
 
 ```weyl
 model  boundaries of the quantum double D(G) from the consistency conditions
@@ -139,6 +139,8 @@ warning[W0376]: on ℤ₂ the solutions of `solve for a` include a continuous fa
 ```
 
 Each component reports its dimension, its degree, and either its points, its minimal polynomial (conjugate points outside $\mathbb{Q}(\zeta_n)$), its parametrization, or the number of sheets over its free unknowns. Under `modulo K` the components are sorted into orbits, with the stabilizer of each and whether the stabilizer fixes it point by point.
+
+`modulo K` acts by conjugation with the elements of $K$. A general finite linear action is written with generators, `modulo ⟨G, a ↦ ζ₄·a⟩`. Each generator is either a group or declared subgroup name, standing for conjugation by all of its elements, or a map `a ↦ c·t`: $t$ is a ribbon term linear in the unknown (`S[a]`, `T[a]`, `a A[K]`, …) and $c$ a root-of-unity prefix (`−`, `i`, `ζₙ`, `ζₙ^k`, or a product of these). The equations are solved over $\mathbb{Q}(\zeta_n)$, with $n$ the lcm of the group exponent and the orders of the prefixes, at most 1024. The acting group is the closure of the generators, at most 1024 maps. Each generator must map every equation into the linear span of the equations; otherwise, or when an image is not linear in the unknown, the statement fails with `E0375`. The order of the induced action, |stabilizer| / |kernel|, counts distinct maps.
 
 ::: warning Limits of `solve`
 A piece is called irreducible only with a certificate. If none is reached — the quotient is not free in any of the coordinate systems tried (mixed dimension or embedded components with no factoring basis element), or a factorization exceeds its size limit (Kronecker images above degree 2048, more than 16 univariate factors) — the piece is listed as *not proved irreducible* with the reason, and the result says so. The descriptor of a positive-dimensional family is a Gröbner basis plus sheets; rational parametrizations are produced only for graphs of polynomial maps. If the Gröbner basis of the whole system exceeds its limit, the solver falls back to solutions supported on few unknowns and marks the result as an **incomplete search**.
@@ -209,11 +211,13 @@ verdict [oracle.sw_spectrum]: Pass
 
 The $t^2$ row is the superexchange $J = 4t^2/U$; the $t^4$ row is $-4$ times it.
 
-**Selection rules** use the same ring operations. For point groups a `RepTy` is a multiplicity vector over the irreps; $\langle f | O | i \rangle$ vanishes when $\rho_f^* \otimes \rho_O \otimes \rho_i$ has no trivial component:
+**Selection rules** use the same ring operations:
 
 $$\langle \pi_1 | \mathcal{O}_{\pi_2} | \pi_3 \rangle \neq 0 \implies \mathbf{1} \subset \pi_1^* \otimes \pi_2 \otimes \pi_3.$$
 
-::: warning Current scope
+Weyl applies them to expectation values in a symmetric state ([Type System §5.7](./type-theory#_5-7-selection-rules-sel)) and to the orders of the Schrieffer–Wolff expansion below; a matrix element between different states is not reduced.
+
+::: warning Scope
 Group actions are supported on finite fermion clusters (the Schrieffer–Wolff pipeline). Before expanding, Weyl computes the character of the group on the ground space $P_0$ of $H_0$, which bounds the number of couplings: $\dim \mathrm{End}_G(P_0) = |G|^{-1}\sum_g |\chi(g)|^2$. SU(2) is declared as `given 𝒮 : spin rotations of (c↑, c↓)` and refines this count by spin multiplet. The spectrum oracle compares $\mathrm{Tr}\, g\,(\vec S^2)^m H^k$ with the same trace of $H_{\text{eff}}$, so levels in the wrong irrep or multiplet are rejected. When the group acts by signed permutations of modes, the Schrieffer–Wolff recursion stores only orbit representatives (seeds) and expands them only when the result is checked; at order 8 on a 4-site Hubbard ring (|G| = 32) this is about 10× faster than the full expansion. A perturbation need not be invariant: if $H_0$ is and each $V_j$ transforms by a one-dimensional representation $\chi_j$ (a staggered potential is odd under the site swap), the order $\prod_j V_j^{e_j}$ transforms by $\prod_j \chi_j^{e_j}$, the seeds carry that grading, and terms of the wrong character are never formed. On $P_0$ the operators of character $\psi$ number $|G|^{-1}\sum_g \psi(g)^* |\chi(g)|^2$. When that is zero, every order of character $\psi$ vanishes there; `examples/staggered_dimer_sw.weyl` reports this selection rule and checks it.
 :::
 

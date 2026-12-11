@@ -88,7 +88,7 @@ pub enum TheoremStatus {
 
 ## 弦图 SIR 下沉与类型系统元理论形式化
 
-除有限群带状代数外，`weyl-lean` 还承担弦图推导链与类型系统元理论两项高阶形式化任务。
+除有限群带状代数恒等式外，`weyl-lean` 还检查弦图推导链，`WeylLib` 则形式化 $\lambda_{\mathrm{Weyl}}$ 的元理论。
 
 ### 弦图推导链
 
@@ -107,41 +107,11 @@ theorem inner_swap: PROVED for every braided monoidal category: 3 step(s) using 
 theorem false_unit: REFUTED: the two sides differ in the model electric
 ```
 
-在**实例模式**（`weyl-topo::fusion`）下，同一批弦图在由 $F$、$R$ 符号给出的无重数辫结融合范畴中于 $\mathbb{Q}(\zeta_n)$ 上精确求值（内置 Fibonacci、Ising、semion、$\mathbb{Z}_N$、$D(\mathbb{Z}_N)$；数据在使用前先精确验证五边形与两个六边形方程）。对象可以是单对象的直和，因此 toric code 中的代数 $A = 1 \oplus e$ 就是一个解释；每条命题在找证明之前先在所有模型中检验。尚未覆盖：融合重数、非阿贝尔 $D(G)$ 的 $F$/$R$ 数据、内置的对偶（cup / cap）结构，以及 e-graph 饱和——目前的搜索是有界的广度优先搜索。
+在**实例模式**（`weyl-topo::fusion`）下，同一批弦图在由 $F$、$R$ 符号给出的无重数辫结融合范畴中于 $\mathbb{Q}(\zeta_n)$ 上精确求值（内置 Fibonacci、Ising、semion、$\mathbb{Z}_N$、$D(\mathbb{Z}_N)$；数据在使用前先精确验证五边形与两个六边形方程）。对象可以是单对象的直和，因此 toric code 中的代数 $A = 1 \oplus e$ 就是一个解释；每条命题在找证明之前先在所有模型中检验。不覆盖：融合重数、非阿贝尔 $D(G)$ 的 $F$/$R$ 数据、内置的对偶（cup / cap）结构，以及 e-graph 饱和——搜索是有界的广度优先搜索。
 
 ### $\lambda_{\mathrm{Weyl}}$ 元理论核验 <Badge type="warning" text="设计稿" />
 
-`weyl-lean` 也用于在 Lean 4 中形式化类型系统的核心元理论陈述，使其不只依赖纸面证明。第一步已经完成：`weyl/lean/WeylLib/Metatheory.lean`（无 `sorry`、无 `native_decide`，只用标准公理）对个别类型规则的**简化模型**证明了三条命题。它们不是关于完整类型判断的证明，模型与 Rust 规则之间也没有机械化的对应（详见 [类型系统](./type-theory) §8）：
-
-```lean
--- 定理 5 片段：静态认知分级为空 ⇒ 与任何预言机无关
-theorem exact_noninterference (e : CoreExpr) (o₁ o₂ : EpiSrc → Int)
-    (h : epiOf e = []) : eval o₁ e = eval o₂ e
--- check_strict_add：`even ⊕ none` 不能被洗成可与 `odd` 相加的结果
-theorem no_parity_laundering :
-    ∀ ab, addParity (some .even) none = some ab → addParity ab (some .odd) = none
--- T-Scale：一般复标量使 𝒯 宇称变为 `mixed`，被 𝒯 不变性拒绝
-theorem complex_scale_breaks_t_invariance (p : Option Parity) :
-    tInvariant (scaleComplexParity p) = false
--- T-Mul：A† = s₁A，B† = s₂B，AB = εBA ⇒ herm_product 的符号为 s₁s₂ε
-theorem herm_mul_sound (h₁ h₂ : Herm) (eps : Sign) (s₁ s₂ : Sign)
-    (hs₁ : hermSign h₁ = some s₁) (hs₂ : hermSign h₂ = some s₂) :
-    hermSign (hermProduct h₁ h₂ eps) = some (s₁.mul (s₂.mul eps))
-```
-
-`CoreExpr` 包含整数常数、认知输入、`add`/`mul`/`div` 与 `est`。由于 `est s e` 记录 `s :: epiOf e`，模型也涵盖了 `Est` 规则的来源取并 $E \cup \{M\}$。另外新增了两个文件。`Topo.lean` 声明抽象的 `FusionCategory`、`ModularCategory` 类与 `LagrangianAlgebra` 结构，它们只作为定理参数的载体，本身不带公理。`RibbonDefs.lean` 存放从 `Ribbon.lean` 拆出的 ribbon 代数定义（`basis`、`mul`、`S`、`T`、`vacuum`、`boundary`），只需定义的文件因此不必导入引理。
-
-其余目标如下：
-
-| 规划目标 | 当前状态 | 规划思路与说明 |
-| :--- | :--- | :--- |
-| 指标理论代数律（双特征、理想格 $\oplus / \circledast$、表示环） | 尚未开始 | 计划复用 Mathlib 已有代数结构 |
-| 猜想 1（Pauli 与 Majorana 片段 + 区域类引理） | 部分完成：`Mul` 的厄米性表（`herm_mul_sound`）与 `Add` 的严格宇称表（`no_parity_laundering`） | 覆盖 `Gen`、`Mul`、`Add`、`Sum`、`Sub` |
-| 猜想 5（Exact 无干扰性） | **核心片段已证明**（`exact_noninterference`，含 `Div` 与 `Est`） | 借助逻辑关系证明，从 `CoreExpr` 推广到完整的分级判断 |
-| 选择定则 `Sel` | 尚未开始 | 特征标正交性 |
-| 猜想 2（内核内置重写规则保持性） | 尚未开始 | 计划为每条内置重写规则配独立 Lean 引理；目前靠运行时核验 |
-| pCUT `Expand` 截断收敛性 | 暂作引用公理 | 由 Stage A 14 阶精确裁判在实例上持续互检 |
-| 表层语法解析与精化器 | 不纳入形式化 | 精化后重跑核心类型检查器，尽量缩小可信计算基 |
+`weyl/lean/WeylLib/Metatheory.lean` 对类型规则的模型证明了以下命题：Exact 无干扰、算符定型在每个格点尺寸上的可靠性、截断理想的代数律，以及 Pauli 字重写与项流合并下的保持性。这些模型与 Rust 规则之间没有机械化的对应。定理清单见[类型系统](./type-theory) §8.1。
 
 ## 证书检查、公理审计与缓存
 
@@ -265,10 +235,10 @@ structure Lattice.WellFormed (Λ : Lattice V E P) : Prop where
 | `A_v^g · A_v^h = A_v^{g h}` | `Gauge.vertexOp_mul` |
 
 ::: warning 局限
-当前的格点算符证明仍有三点局限。首先，双侧比对只在极小的格点上进行：$\mathbb{Z}_2$ 用最小的柱面，阶为 3 到 8 的群用“一个顶点、一条自环边、一个面”，更大的群会直接报告为跳过。其次，`[A_v, T_l^K] = 0` 与 `[A_v, A_w^K] = 0` 只对体内顶点 `v` 成立，而定理语句目前还不能把自由指标限制为 `v ∉ ∂Λ`，因此断言 `all terms of H commute` 仍只报告为“在实例上核验”，而非一般性证明。此外，上述证明由组合策略搜索之前先尝试的预录脚本给出，但预录脚本与其他提议一样不享有特权：最终只有 Lean 内核说了算。
+格点算符证明有三点局限。首先，双侧比对只在极小的格点上进行：$\mathbb{Z}_2$ 用最小的柱面，阶为 3 到 8 的群用“一个顶点、一条自环边、一个面”，更大的群会直接报告为跳过。其次，`[A_v, T_l^K] = 0` 与 `[A_v, A_w^K] = 0` 只对体内顶点 `v` 成立，而定理语句不能把自由指标限制为 `v ∉ ∂Λ`，因此断言 `all terms of H commute` 只报告为“在实例上核验”，而非一般性证明。此外，上述证明由组合策略搜索之前先尝试的预录脚本给出，但预录脚本与其他提议一样不享有特权：最终只有 Lean 内核说了算。
 :::
 
-`WeylLib` 里还有一些暂时无法从表层语法触达的定理：
+`WeylLib` 里还有一些无法从表层语法触达的定理：
 
 | 文件 | 内容 |
 | --- | --- |

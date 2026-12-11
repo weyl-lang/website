@@ -5,41 +5,102 @@ import { useLocale } from '../composables/useLocale'
 
 const { locale, pick, withBaseLocale } = useLocale()
 
-const principles = [
+const highlights = [
   {
-    title: { zh: '类型即表示', en: 'Types are representations' },
-    desc: {
-      zh: '声明对称群在模式上的作用后，不变性被精确判定，破坏对称的项按不可约表示报告；有效哈密顿量写成不变基上的约化系数。',
-      en: 'Declare how the symmetry group acts on modes: invariance is decided exactly, symmetry-breaking terms are reported by irrep, and H_eff is given as reduced coefficients on the invariant basis.',
-    },
+    group: { zh: '物理', en: 'Physics' },
+    items: [
+      {
+        title: { zh: '精确的对称性判定', en: 'Exact symmetry decisions' },
+        desc: {
+          zh: '算符的类型是它在对称群下的表示内容。不变性、选择定则与表示声明由 32 个晶体点群与自旋群 [R_spin ‖ R_space] 的特征标表精确判定，破坏对称的项按不可约表示报告。',
+          en: 'An operator\'s type is its representation content. Invariance, selection rules and irrep claims are decided exactly from the character tables of the 32 crystallographic point groups and spin groups [R_spin ‖ R_space]; symmetry-breaking terms are reported by irrep.',
+        },
+        link: '/docs/representation-theory',
+      },
+      {
+        title: { zh: '误差标签', en: 'Error tags' },
+        desc: {
+          zh: '精确值、截断级数（+ O(I)）与外推估计（± σ）在类型中分开。非精确的值出现在精确等式里会被拒绝，外推结果不会被当成解析解继续代入。',
+          en: 'Exact values, truncated series (+ O(I)) and extrapolations (± σ) are distinct types. A non-exact value in an exact claim is rejected, so an extrapolation is never reused as a closed form.',
+        },
+        link: '/docs/error-lattice',
+      },
+      {
+        title: { zh: '有理数上的微扰展开', en: 'Perturbation theory over ℚ' },
+        desc: {
+          zh: 'pCUT 与 Schrieffer–Wolff 展开以精确有理系数逐阶计算，由独立的精确对角化裁判核对，再以 dlog-Padé 外推。',
+          en: 'pCUT and Schrieffer–Wolff expansions are computed order by order with exact rational coefficients, cross-checked by an independent exact-diagonalization oracle, then extrapolated with dlog-Padé.',
+        },
+        link: '/docs/pcut-perturbation',
+      },
+      {
+        title: { zh: '拓扑序与组合子', en: 'Topological order and combinators' },
+        desc: {
+          zh: '量子双 D(G) 的任意子、Lagrangian 子群与凝聚由有限群数据计算。一行 gauge ℤ₂ 与手写的星算符、格面算符在正规形下验证相等。',
+          en: 'Anyons of the quantum double D(G), Lagrangian subgroups and condensation are computed from finite-group data. A one-line gauge ℤ₂ is checked equal in normal form to the explicit star and plaquette Hamiltonian.',
+        },
+        link: '/docs/topological-order',
+      },
+      {
+        title: { zh: '精确正规序与 IBP 约化', en: 'Exact normal ordering and IBP' },
+        desc: {
+          zh: '费米子、玻色子、自旋与 ℤ_N 仲费米子在分圆域 ℚ(ζ) 上精确正规序；费曼积分的 Laporta 方程组在 ℚ 上精确消元，结果标注为 Exact。',
+          en: 'Fermions, bosons, spins and ℤ_N parafermions are normal-ordered exactly over the cyclotomic field ℚ(ζ); Laporta systems for Feynman integrals are eliminated exactly over ℚ and tagged Exact.',
+        },
+        link: '/docs/bootstrap-ibp',
+      },
+    ],
   },
   {
-    title: { zh: '误差标签', en: 'Error tags' },
-    desc: {
-      zh: '精确值、截断级数（+ O(I)）与外推估计（± σ）在类型层分开，不会把微扰结果当成解析解继续代入。',
-      en: 'Exact values, truncated series (+ O(I)), and extrapolations (± σ) stay distinct in the type system.',
-    },
-  },
-  {
-    title: { zh: '确定性代数内核', en: 'Deterministic algebra kernel' },
-    desc: {
-      zh: '系数与展开全部由 Rust 内核计算；LLM 只通过 MCP 提交调度计划和重写提案，所有运行均可离线重放。',
-      en: 'Coefficients and expansions come solely from the Rust kernel; LLMs only submit schedules and rewrites over MCP with offline replay.',
-    },
-  },
-  {
-    title: { zh: '组合子与微观等价', en: 'Combinator equivalence' },
-    desc: {
-      zh: '一行 gauge ℤ₂ 和逐项手写星算符、格面算符同样合法，内核在正规形下验证两者相等。',
-      en: 'A one-line gauge ℤ₂ model and an explicit microscopic Hamiltonian are both valid and checked equal in normal form.',
-    },
+    group: { zh: '编译器', en: 'Compiler' },
+    items: [
+      {
+        title: { zh: '四层中间表示', en: 'Four IRs' },
+        desc: {
+          zh: 'HIR → SIR → KIR → TIR。KIR 沿用 FORM 的扁平项流，系数在多个 63 位素数域上并行计算，再以 CRT 与有理重建恢复，中间不出现系数膨胀。',
+          en: 'HIR → SIR → KIR → TIR. KIR follows FORM with flat term streams; coefficients run in parallel over several 63-bit prime fields and are recovered by CRT and rational reconstruction, with no intermediate swell.',
+        },
+        link: '/docs/four-layer-ir',
+      },
+      {
+        title: { zh: '逐次核验的等式饱和', en: 'Checked equality saturation' },
+        desc: {
+          zh: '基于 egg 的 e-graph 在 SIR 上重写，每次重写都在精确正规形下核验，数值裁判不能代替。',
+          en: 'An egg e-graph rewrites SIR, and every rewrite is verified in exact normal form; no numerical oracle can approve one.',
+        },
+        link: '/docs/egraph-rewriting',
+      },
+      {
+        title: { zh: '受限的 LLM 调度', en: 'Bounded LLM scheduling' },
+        desc: {
+          zh: '系数与展开全部由 Rust 内核计算。LLM 经 MCP 只能设置 Pass 参数，每次运行都可用 weylc replay 离线重放。',
+          en: 'Coefficients and expansions come only from the Rust kernel. Over MCP an LLM can set Pass parameters and nothing else, and every run replays offline with weylc replay.',
+        },
+        link: '/docs/llm-pass',
+      },
+      {
+        title: { zh: 'Lean 证明', en: 'Proofs in Lean' },
+        desc: {
+          zh: '含 for all 的命题翻译为 Lean 4 由内核检查。类型系统的 Exact 无干扰、算符定型、截断与保持性在 Lean 中对规则的模型证明。',
+          en: 'Claims with for all are translated to Lean 4 and checked by its kernel. Exact non-interference, operator typing, truncation and preservation are proven in Lean for models of the typing rules.',
+        },
+        link: '/docs/lean-proving',
+      },
+      {
+        title: { zh: '三种数值后端', en: 'Three numeric backends' },
+        desc: {
+          zh: '数值内核由 Cranelift JIT 即时编译、经 wgpu 在 GPU 上运行，或下降到 MLIR 提前编译（weylc compile）。',
+          en: 'Numeric kernels are JIT-compiled with Cranelift, run on the GPU through wgpu, or lowered to MLIR for ahead-of-time compilation (weylc compile).',
+        },
+        link: '/docs/llvm-cranelift',
+      },
+    ],
   },
 ]
 </script>
 
 <template>
   <div>
-    <!-- Hero -->
     <section class="border-b" style="border-color: var(--border-subtle);">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-14 sm:pt-18 sm:pb-18">
         <div class="max-w-3xl mb-10">
@@ -91,24 +152,33 @@ const principles = [
       </div>
     </section>
 
-    <!-- Principles -->
-    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
-      <div class="divide-y border-y" style="border-color: var(--border-subtle);">
-        <div
-          v-for="item in principles"
-          :key="item.title.en"
-          class="py-5 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-8 items-baseline"
-          style="border-color: var(--border-subtle);"
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16 space-y-12">
+      <div v-for="group in highlights" :key="group.group.en">
+        <p
+          class="text-xs font-medium uppercase tracking-wider m-0 mb-3"
+          style="color: var(--text-secondary);"
         >
-          <h2
-            class="md:col-span-4 font-serif-display text-lg font-medium m-0"
-            style="color: var(--text-primary);"
+          {{ pick(group.group) }}
+        </p>
+        <div class="divide-y border-y" style="border-color: var(--border-subtle);">
+          <a
+            v-for="item in group.items"
+            :key="item.title.en"
+            :href="withBaseLocale(item.link)"
+            class="group py-5 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-8 items-baseline no-underline"
+            style="border-color: var(--border-subtle);"
           >
-            {{ pick(item.title) }}
-          </h2>
-          <p class="md:col-span-8 text-sm leading-relaxed m-0" style="color: var(--text-secondary);">
-            {{ pick(item.desc) }}
-          </p>
+            <h2
+              class="md:col-span-4 font-serif-display text-lg font-medium m-0 inline-flex items-baseline gap-1.5"
+              style="color: var(--text-primary);"
+            >
+              {{ pick(item.title) }}
+              <ArrowRight class="w-3.5 h-3.5 self-center opacity-0 transition-opacity group-hover:opacity-100" />
+            </h2>
+            <p class="md:col-span-8 text-sm leading-relaxed m-0" style="color: var(--text-secondary);">
+              {{ pick(item.desc) }}
+            </p>
+          </a>
         </div>
       </div>
     </section>

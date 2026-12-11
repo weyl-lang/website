@@ -24,7 +24,7 @@ $$a \times b = \bigoplus_{c \in \mathcal{I}} N_{ab}^c \, c, \qquad d_a d_b = \su
 
 | 类别 | Weyl 内部表示 | 任意子标签 | 量子维数 $d_a$ | 精确算术域 |
 | --- | --- | --- | --- | --- |
-| 阿贝尔 $D(G)$（Phase 1） | 预度量群 $(A, \theta)$，$A = G \times \hat{G}$ | $(g, \chi) \in G \times \hat{G}$ | $1$ | $\mathbb{Q}(\zeta_{\exp(G)})$ |
+| 阿贝尔 $D(G)$ | 预度量群 $(A, \theta)$，$A = G \times \hat{G}$ | $(g, \chi) \in G \times \hat{G}$ | $1$ | $\mathbb{Q}(\zeta_{\exp(G)})$ |
 | 非阿贝尔 $D(G) \simeq \mathcal{Z}(\mathrm{Vec}_G)$ | 共轭类与中心化子不可约表示 | $([C], \pi \in \mathrm{Irr}(Z_G(r_C)))$ | $\|C\| \cdot \dim \pi$ | $\mathbb{Q}(\zeta_{\exp(G)})$ |
 | 扭曲 $D^\omega(G) \simeq \mathcal{Z}(\mathrm{Vec}_G^\omega)$ | 3-上闭链 $\omega \in H^3(G, U(1))$ | 中心化子投影不可约表示 | $\|C\| \cdot \dim \pi_\omega$ | $\mathbb{Q}(\zeta_n)$ |
 | 一般 UMTC | 显式 $(N_{ab}^c, F_d^{abc}, R_c^{ab})$ | 有限指标集 $\mathcal{I}$ | Perron–Frobenius 本征值 | 数域 / 分圆域 |

@@ -35,17 +35,18 @@ expand H_eff ≔ pCUT of H around H₀
 
 `expand … of H around H₀` fixes the split: $V = H - H_0$, computed term by term. Terms are matched by their canonical operator and summation domain, not by how they are written. So `define H ≔ H₀ + V`, a single expanded sum, and a sum that repeats `Z` in both places all give the same split. An $H_0$ term absent from $H$ enters $V$ with the opposite sign. A coefficient that is not a polynomial in the parameters (such as `Z / J` or `cos(θ) Z`) is never rounded to $\pm 1$. It gets a distinct symbolic placeholder, so downstream evaluators fail closed instead of using the wrong coupling. Mixed Pauli grades and products containing sums must be expanded first; they are not silently lowered as identity terms. A file may hold several `expand` declarations. Each one is lowered to its own `SirModel` (`lower_sir_for_expand`), so the second expansion is never evaluated against the first one's $H_0$/$V$ split.
 
-At compile time, rule `T-Pcut` checks three invariants without constructing any Hilbert-space matrix. First, it verifies mutual commutation across $H_0$ by checking every pair of templates with $O(C \cdot T_0^2 \cdot R^d)$ symplectic tests, emitting `E0413` on any violation. Second, it establishes a provable common energy quantum: each $H_0$ term squares to $1$ with an integer weight, fixing $\varepsilon_0 = 2$ and $Q = N_m + J N_e$. Third, it derives a finite $T_n$ decomposition directly from the flip masks, which determine the allowed $\Delta Q$ sets: $\sigma^x_{d_i} \mapsto \{-2, 0, +2\}$, $\sigma^z_{d_i} \mapsto \{-J, +J\}$, and $\sigma^z_{h_i} \mapsto \{-2J, 0, +2J\}$. Integer weights are an implementation restriction: commensurable rational weights (e.g. $J = 3/2$, quantum $\varepsilon_0 = 1$) also admit a common quantum, but `T-Pcut` does not accept them yet.
+At compile time, rule `T-Pcut` checks three invariants without constructing any Hilbert-space matrix. First, it verifies mutual commutation across $H_0$ by checking every pair of templates with $O(C \cdot T_0^2 \cdot R^d)$ symplectic tests, emitting `E0413` on any violation. Second, it establishes a provable common energy quantum: each $H_0$ term squares to $1$ with an integer weight, fixing $\varepsilon_0 = 2$ and $Q = N_m + J N_e$. Third, it derives a finite $T_n$ decomposition directly from the flip masks, which determine the allowed $\Delta Q$ sets: $\sigma^x_{d_i} \mapsto \{-2, 0, +2\}$, $\sigma^z_{d_i} \mapsto \{-J, +J\}$, and $\sigma^z_{h_i} \mapsto \{-2J, 0, +2J\}$. Integer weights are an implementation restriction: commensurable rational weights (e.g. $J = 3/2$, quantum $\varepsilon_0 = 1$) also admit a common quantum, but `T-Pcut` does not accept them.
 
 Changing `J` to a continuous symbol immediately fails type checking:
 
 ```bash
 error[E0412]: pCUT requires a provably equidistant unperturbed spectrum
-  --> toric_boundary.weyl:6:8
-   |  given  J : real number
-   |  excitation energies of H₀ are {2 (P_i), 2J (A_v), 2J (B_p)}:
-   |  J is a continuous symbol, so no common energy quantum exists for all J
-   = help: write `given J : positive integer` (assumption A3), or use epCUT (planned for Phase 2)
+  --> examples/toric_boundary.weyl:17:15
+   |
+17 | define H₀ ≔ − J Σ_v A_v − J Σ_p B_p − Σ_i P_i
+   |               ^^^^^^^^^ term `A` carries non-integer coupling `J (continuous real)`; no common energy quantum exists
+   | [T-Pcut] coupling `J (continuous real)` on `A` is continuous, so H₀ eigenvalues are not provably integer multiples of a single quantum ε₀
+   = help: declare the coupling as `positive integer` (assumption A3), or use epCUT (planned for Phase 2)
 ```
 
 ## Flow-Equation Coefficient Recursion in `weyl-series`
@@ -91,7 +92,7 @@ the chamber crosses a wall: 1 + (-1)*J vanishes at J = 1, inside the chamber (1/
 
 The module is checked three ways: on integer energies every flow function equals the pCUT one term by term (all 1,364 sequences over $\{\pm 1, \pm 2\}$ up to length 5); on the two-gap spectrum above the diagonal entries equal textbook Rayleigh–Schrödinger theory through order 5, computed by a separate recursion; and on a degenerate level the second and third orders equal the Schrieffer–Wolff formulas.
 
-::: warning Not yet reachable from source
+::: warning Not reachable from source
 `effective_hamiltonian` works on a finite matrix. It is not connected to the cluster expansion or the front end: `given J : real number` followed by `expand … pCUT` still stops with `E0412`.
 :::
 
@@ -140,9 +141,9 @@ verdict [oracle.sw_spectrum]: Pass
 
 (Long brackets are abbreviated here with `…`.) On the half-filled Néel configuration the second-order coefficient is $-2t^2/U$ per configuration, i.e. the superexchange $J = 4t^2/U$, and the fourth-order one reproduces the expansion $-4t^2/U + 16t^4/U^3$ of the exact singlet energy.
 
-`compare H_eff with exact spectrum` is lowered to the pass `oracle.sw_spectrum`. The oracle shares no code with the expansion: it rebuilds $H$ and every coefficient of $H_{\text{eff}}$ as matrices on Fock space with its own Jordan–Wigner signs and checks, exactly modulo two 63-bit primes, that each coefficient commutes with $H_0$ and that $\operatorname{Tr} H^k = \operatorname{Tr} H_{\text{eff}}^k$ order by order for $k \le 4$ in every symmetry block. The trace identities are necessary for isospectrality, not sufficient. Changing one fourth-order coefficient by one, dropping the second-order term, or putting the bare hopping back are each rejected, with `first_bad_order` 4, 2 and a block-diagonality failure respectively.
+`compare H_eff with exact spectrum` is lowered to the pass `oracle.sw_spectrum`. The oracle shares no code with the expansion: it rebuilds $H$ and every coefficient of $H_{\text{eff}}$ as matrices on Fock space with its own Jordan–Wigner signs and checks, exactly modulo several 63-bit primes, that each coefficient commutes with $H_0$ and that $\operatorname{Tr} H^k = \operatorname{Tr} H_{\text{eff}}^k$ order by order for $k \le 4$ in every symmetry block. With declared symmetries it also checks $\operatorname{Tr} g\,H^k$ for every group element $g$, times powers of $\vec S^2$ under spin rotations, so the levels must also sit in the right irreps and spin multiplets. Clusters above 20 modes or with bosons are checked one low-energy manifold at a time. A separate footprint check rejects any monomial that no connected chain of perturbation terms can produce. The trace identities are necessary for isospectrality, not sufficient. Changing one fourth-order coefficient by one, dropping the second-order term, or putting the bare hopping back are each rejected, with `first_bad_order` 4, 2 and a block-diagonality failure respectively.
 
-Current limits: one-dimensional clusters of at most 16 fermion modes; no bosons in the expanded model; no comparison yet against other Schrieffer–Wolff codes on shared benchmarks.
+The cluster is a chain, a ring, or a patch of the square, triangular or honeycomb lattice with at most 64 fermion and 64 boson modes; every term of $H - H_0$ is linear in one real parameter. No comparison has been made against other Schrieffer–Wolff codes on shared benchmarks.
 
 ## Linked-Cluster Expansion (LCE) & Prime-Field Reconstruction
 
@@ -175,14 +176,14 @@ Near a continuous quantum phase transition where the one-particle gap closes as 
 
 $$D(x) = \frac{d}{dx} \ln \Delta(x) = \frac{-z\nu}{x - x_c} + \text{analytic} \implies \operatorname{Res}_{x = x_c} D(x) = +z\nu.$$
 
-Weyl's `estimate (x_c, zν) from Δ by dlog-Padé in x` constructs rational $[L/M]$ approximants ($M \ge 1$, $L + M \le n - 1$) of $D(x)$ over $\mathbb{Q}$ using rank-revealing elimination. For each candidate, the solver normalizes the denominator constant term to $Q(0) = 1$, cancels $\gcd(P, Q)$ *before* extracting roots, and rejects any approximant whose Taylor expansion fails to match $D(x)$ through order $L + M$. Defective approximants are then filtered out—discarding Froissart doublets (pole–zero pairs within tolerance) and unphysical poles on $(0, x_c)$ closer to the origin than the physical singularity—and the surviving diagonal and near-diagonal $[L/M]$ estimates are aggregated into an ensemble to compute $(x_c, z\nu)$ and its spread.
+`estimate (x_c, zν) from Δ by dlog-Padé in x` builds every $[L/M]$ approximant of $D(x)$ with $M \ge 1$ and $L + M \le n - 1$ exactly over $\mathbb{Q}$, as the minimal-degree rational reconstruction from the extended Euclidean algorithm. Each is reduced by $\gcd(P, Q)$ and normalized to $Q(0) = 1$ before any pole is located; candidates that fail $QD - P = O(x^{L+M+1})$ are rejected, and duplicates are counted once. An approximant with a nearly cancelling pole–zero pair at or inside the physical radius is dropped as defective. One whose nearest positive real pole has a nonpositive residue describes a divergence, not a gap closure, and is rejected rather than continued to a farther pole. The spread of the surviving family is a diagnostic of agreement among approximants, not an error bound on $x_c$.
 
 | Approximant $[L/M]$ | Pole $x_c$ (Stage A, $\kappa=0$) | Residue $z\nu$ (Stage A) | Typical Stage B Behavior ($n = 10$, $\kappa \neq 0$) |
 | --- | --- | --- | --- |
 | $[0/1]$ | $1$ (exact) | $1$ (exact) | Low-order baseline; sensitive to subleading corrections |
 | $[4/5]$ | $1$ (after gcd) | $1$ (after gcd) | Near-diagonal primary estimate for $(x_c, z\nu)$ |
 | $[5/4]$ | $1$ (after gcd) | $1$ (after gcd) | Paired with $[4/5]$ to measure `PadeSpread` |
-| $[3/6]$ | $1$ (after gcd) | $1$ (after gcd) | Checked for Froissart doublets before inclusion |
+| $[3/6]$ | $1$ (after gcd) | $1$ (after gcd) | Dropped if a pole–zero pair nearly cancels |
 
 ### Fixed-$\kappa$ Stage B Critical Estimates (`total_order_slice`)
 

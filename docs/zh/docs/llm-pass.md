@@ -6,7 +6,7 @@ subgroup: AI 调度
 order: 21
 ---
 
-在高阶微扰展开、团簇分片、自举算符基选择与 IBP 主元排序中，搜索空间与调度策略往往高度依赖物理直觉。Weyl 允许接入大语言模型（LLM）辅助这些复杂决策，但 LLM 只是一个不可信的策略提案 Pass，不能直接写入代数内核。
+在高阶微扰展开、团簇分片、IBP 主元排序与编译计划中，搜索空间与调度策略往往高度依赖物理直觉。Weyl 允许接入大语言模型（LLM）辅助这些复杂决策，但 LLM 只是一个不可信的策略提案 Pass，不能直接写入代数内核。
 
 哪怕把 LLM 替换成一个纯随机调度器，Weyl 最终发布的计算结果要么与精确解**逐位一致**，要么被可信内核或独立裁判明确拒绝——LLM 永远无法伪造哪怕一个有理数系数。
 
@@ -16,7 +16,7 @@ LLM 提交的候选重写不会以“待验证”的状态进入推导。可信�
 
 ## 能力受限的 MCP 工具面（`weyl-mcp`）
 
-`weyl-mcp` 是纯库 crate，负责定义强类型的协议 Schema、预算守卫与重放日志；真正的 MCP 服务进程由 `weylc mcp <file>` 启动（通过标准输入输出 stdio 通信），将合法动作委托给 `weylc` 内部的 Pass Manager。整个协议面仅暴露 7 个最小权限工具，**不存在任何修改 KIR 项流、修改 $\mathbb{F}_p$ 累加器或覆写有理系数的写接口**：
+`weyl-mcp` 是纯库 crate，负责定义强类型的协议 Schema、预算守卫与重放日志；真正的 MCP 服务进程由 `weylc mcp <file>` 启动（通过标准输入输出 stdio 通信），将合法动作委托给 `weylc` 内部的 Pass Manager。整个协议面暴露 11 个最小权限工具，**不存在任何修改 KIR 项流、修改 $\mathbb{F}_p$ 累加器或覆写有理系数的写接口**：
 
 | MCP 工具名 | 权限方向 | 能力边界与用途 |
 | --- | --- | --- |
@@ -27,8 +27,18 @@ LLM 提交的候选重写不会以“待验证”的状态进入推导。可信�
 | `weyl.run.telemetry` | 只读 | 拉取结构化遥测记录流与确定性诊断 `hints` |
 | `weyl.rewrite.propose` | 重写提案 | 提交 SIR 候选重写；仅当可信内核验证精确代数等价后生效（数值裁判不能放行） |
 | `weyl.budget.status` | 只读 | 查询当前会话剩余的 CPU 时、墙钟分钟、内存、磁盘与动作次数配额 |
+| `lean_goal_state`、`lean_apply_tactic`、`lean_search_lemma`、`lean_check` | 证明提案 | 为 `theorem` 的断言搜索证明：Lean 接受的策略才保留（拒绝 `sorry`、`native_decide` 与新公理）；只有 `lean_check` 重新检查整个文件并审计公理后，断言才算得证。每次调用记为一个 `lean.tool` 动作 |
 
-在 Phase 1 中，LLM 可调度的决策包括：展开阶数的推进节奏、团簇枚举顺序与分片策略、素数域个数 $K$、内存预算分配、ED 裁判的柱面尺寸与扇区选择，以及失败后的重试策略。Phase 2/3 将进一步开放自举算符基选择、收缩顺序规划、IBP 主元顺序，以及与 `weyl-neural-rt` 协同的神经势置信度门控。
+计划可用的 Pass 取决于会话打开的文件，`weyl.passes.list` 返回的正是这一集合：
+
+| 输入 | Pass |
+| --- | --- |
+| `.weyl` 程序 | `pcut.coeffs`、`cluster.eval`、`sw.expand`、`sw.observables`、`series.dlog_pade`、`oracle.free_fermion`、`oracle.ed`、`oracle.sw_spectrum`，以及由 `require` 语句生成的 `gate.uncertainty` / `gate.fallback` 门控 |
+| IBP 关系或积分族 | `ibp.reduce`（单个主元计划）或 `ibp.optimize`（在至多 32 个计划中实测选优） |
+| 内核数组（`dump-ir --emit tir-json`） | 仅 `aot.optimize` |
+| 神经工作负载（`--neural-runtime`） | `neural.evaluate` |
+
+启用 `mlir` 特性时，程序或 IBP 的计划末尾可加 `aot.optimize`（[编译计划搜索](./mlir)）。Pass 参数就是全部决策空间：展开阶数的推进节奏、团簇枚举顺序与分片、素数域个数 $K$、内存预算、ED 的柱面尺寸与扇区、重试策略、主元顺序与消元上限。
 
 ## 提案-验证闭环与动作 Schema
 
@@ -50,7 +60,7 @@ pub struct SessionBudget {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ActionEnvelope {
     pub schema: String,          // 必须为 "weyl.action"
-    pub kind: ActionKind,        // schedule.submit | rewrite.propose
+    pub kind: ActionKind,        // schedule.submit | rewrite.propose | lean.tool
     pub graph: String,           // 目标 DeriveGraph 标识与哈希
     pub plan: Vec<PlannedStep>,  // Pass 节点与参数列表
     pub rationale: Option<String>, // 仅写入日志供人审阅，编译器从不解析
@@ -165,7 +175,7 @@ pub struct ReplayEntry {
 
 ## 神经势运行时与置信度门控（`weyl-neural-rt`）
 
-`weyl-neural-rt` 把同一条“不可信加速器”原则用于神经势。它引入的自由度是分子构型（原子种类与笛卡尔坐标）；能量是原子能量之和，每个原子能量是一个作用在其邻域径向对称函数上的小网络，力是该能量的精确梯度。模型是若干个独立拟合的网络组成的**委员会**，以 JSON 存储；`train::fit` 可由参考能量确定性地拟合出一个。
+`weyl-neural-rt` 把同一条“不可信加速器”原则用于神经势。它引入的自由度是分子构型（原子种类与笛卡尔坐标）；能量是原子能量之和，每个原子能量是一个作用在其邻域径向与角向（Behler G4/G5）对称函数上的小网络，力是该能量的精确梯度。模型是若干个独立拟合的网络组成的**委员会**，以 JSON 存储；`train::fit` 可由参考能量确定性地拟合出一个。委员会也可以由 $O(3)$ 等变消息传递网络组成，其 Clebsch–Gordan 耦合来自 `weyl-rep`。启用 `onnx` 特性时，某一原子种类的网络可以是由 ONNX Runtime 执行的 ONNX 模型（从 `ORT_DYLIB_PATH` 或系统库加载）；ONNX Runtime 不做微分，因此计算图须同时输出对输入的梯度。固定批次的描述符、等变网络与稠密网络求值可在 GPU 上运行（[GPU 计算](./llvm-cranelift#gpu-计算-wgpu)）。
 
 网络预测只能经由认知分量进入误差格：每次推理都返回 `Evaluation`，其误差等级固定为 `Err::epistemic`、来源为 `NeuralPotential { model }`，不存在任何从网络输出构造 Exact 等级的途径；委员会的方差与各成员取值则作为 `RuntimeUncertainty` 随数值一同传递。运行时同时实施置信度门控与回退：一旦委员会的能量或力离散度超过阈值，或描述符超出训练集见过的范围，`Runtime::evaluate` 即拒绝该预测。若配置了回退（`Reference`，如解析势或外部程序），则交由回退给出答案，并在结果中记录回答者与触发原因（即 `require … otherwise …` 的规则）；若未配置回退，违反阈值则直接构成硬错误。
 
@@ -218,8 +228,8 @@ weylc mcp configs.json --neural-runtime runtime.json --neural-gates gates.weyl
 
 使用这些参数时，`configs.json` 被读作构型列表。在 MCP 的 JSON 输入 `{"neural": {…, "gates": "<.weyl 源码>"}}` 中，门控在 `RuntimeSpec::check` 之前应用。
 
-::: warning 尚未接通的部分
-分子构型还不是表层语言中的种类：`.weyl` 文件只提供门控策略，构型来自 JSON。描述符只有两体（径向）项，也不支持导入 ONNX 模型。
+::: warning 未接通的部分
+分子构型不是表层语言中的种类：`.weyl` 文件只提供门控策略，构型来自 JSON。
 :::
 
 ```bash

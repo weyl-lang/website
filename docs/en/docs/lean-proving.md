@@ -88,7 +88,7 @@ Every attempt is appended to `<dir>/<theorem>.<claim>.jsonl` with timestamps, go
 
 ## String-Diagram SIR Lowering & Metatheory Formalization
 
-Beyond finite-group ribbon identities, `weyl-lean` covers two additional formalization domains: string-diagram chains and the planned formalization of $\lambda_{\mathrm{Weyl}}$ metatheory.
+Besides finite-group ribbon identities, `weyl-lean` checks string-diagram chains, and `WeylLib` formalizes the metatheory of $\lambda_{\mathrm{Weyl}}$.
 
 ### String-Diagram Chains
 
@@ -111,37 +111,7 @@ In *instance mode* (`weyl-topo::fusion`), the same diagrams are evaluated exactl
 
 ### $\lambda_{\mathrm{Weyl}}$ Metatheory <Badge type="warning" text="Draft" />
 
-`weyl-lean` is also used to formalize core metatheoretic statements about the type system in Lean 4, so that they do not rest on paper proofs alone. A first step is in place. `weyl/lean/WeylLib/Metatheory.lean` (no `sorry`, no `native_decide`, standard axioms only) proves three statements about **simplified models** of individual typing rules. These are not proofs about the full typing judgement, and nothing mechanically ties the models to the Rust rules (see [Type System](./type-theory) §8):
-
-```lean
--- Theorem 5 fragment: empty static epistemic grade ⇒ independent of every oracle
-theorem exact_noninterference (e : CoreExpr) (o₁ o₂ : EpiSrc → Int)
-    (h : epiOf e = []) : eval o₁ e = eval o₂ e
--- check_strict_add: `even ⊕ none` cannot be laundered into something `odd` may join
-theorem no_parity_laundering :
-    ∀ ab, addParity (some .even) none = some ab → addParity ab (some .odd) = none
--- T-Scale: a general complex scalar makes 𝒯-parity `mixed`, which 𝒯-invariance rejects
-theorem complex_scale_breaks_t_invariance (p : Option Parity) :
-    tInvariant (scaleComplexParity p) = false
--- T-Mul: A† = s₁A, B† = s₂B, AB = εBA ⇒ herm_product has sign s₁s₂ε
-theorem herm_mul_sound (h₁ h₂ : Herm) (eps : Sign) (s₁ s₂ : Sign)
-    (hs₁ : hermSign h₁ = some s₁) (hs₂ : hermSign h₂ = some s₂) :
-    hermSign (hermProduct h₁ h₂ eps) = some (s₁.mul (s₂.mul eps))
-```
-
-`CoreExpr` has integer constants, epistemic inputs, `add`/`mul`/`div` and `est`. Because `est s e` records `s :: epiOf e`, the model also covers the source join $E \cup \{M\}$ of the `Est` rule. Two other files were added. `Topo.lean` declares abstract `FusionCategory` and `ModularCategory` classes and a `LagrangianAlgebra` structure; they serve only as carriers for theorem parameters and have no axioms of their own. `RibbonDefs.lean` holds the ribbon-algebra definitions (`basis`, `mul`, `S`, `T`, `vacuum`, `boundary`), split out of `Ribbon.lean` so that files needing only the definitions do not import the lemmas.
-
-The remaining targets:
-
-| Planned Target | Current Status | Planned Approach & Rationale |
-| :--- | :--- | :--- |
-| Index theory laws (bicharacters, ideal lattice $\oplus / \circledast$, $R(G)$) | Not started | Intended to instantiate existing Mathlib structures |
-| Conjecture 1 (Pauli & Majorana fragment + region-class lemma) | Partial: Hermiticity table of `Mul` (`herm_mul_sound`) and the strict-parity table of `Add` (`no_parity_laundering`) | Covering `Gen`, `Mul`, `Add`, `Sum`, `Sub` |
-| Conjecture 5 (Exact non-interference) | **Core fragment proven** (`exact_noninterference`, including `Div` and `Est`) | Extend from `CoreExpr` to the full graded judgement via a logical-relations proof |
-| Selection rule `Sel` | Not started | Character orthogonality |
-| Conjecture 2 (Built-in kernel rewrite preservation) | Not started | One Lean lemma per built-in rewrite rule; currently checked at run time |
-| pCUT `Expand` flow convergence | Cited axiom | Cross-checked on Stage A exact 14th-order oracle |
-| Surface parser & elaborator | Out of scope | Elaborated core terms are re-typechecked to keep the TCB small |
+`weyl/lean/WeylLib/Metatheory.lean` proves, for models of the typing rules, Exact non-interference, soundness of operator typing at every lattice size, the truncation-ideal laws, and preservation under Pauli word rewriting and term-stream merging. The models are not mechanically tied to the Rust rules. [Type System](./type-theory) §8.1 lists the theorems.
 
 ## Certificate Checking, Axiom Auditing, and Caching
 
@@ -265,10 +235,10 @@ These statements about the quantum double with a boundary of type $K$ (`examples
 | `A_v^g · A_v^h = A_v^{g h}` | `Gauge.vertexOp_mul` |
 
 ::: warning Limits
-The two-sided comparison currently runs on tiny lattices only—the smallest cylinder for $\mathbb{Z}_2$, and one vertex with a loop edge and one plaquette for groups of order 3 to 8—with larger groups reported as skipped. In addition, `[A_v, T_l^K] = 0` and `[A_v, A_w^K] = 0` hold only for a bulk vertex `v`; because a theorem statement cannot yet restrict a free index to `v ∉ ∂Λ`, the claim `all terms of H commute` is still reported as checked on instances rather than proved in general. Finally, proofs are recorded scripts tried before the portfolio search, and a recorded script carries no special authority: it is a proposal like any other, and only Lean's kernel decides.
+The two-sided comparison runs only on tiny lattices—the smallest cylinder for $\mathbb{Z}_2$, and one vertex with a loop edge and one plaquette for groups of order 3 to 8—with larger groups reported as skipped. In addition, `[A_v, T_l^K] = 0` and `[A_v, A_w^K] = 0` hold only for a bulk vertex `v`; because a theorem statement cannot restrict a free index to `v ∉ ∂Λ`, the claim `all terms of H commute` is reported as checked on instances rather than proved in general. Finally, proofs are recorded scripts tried before the portfolio search, and a recorded script carries no special authority: it is a proposal like any other, and only Lean's kernel decides.
 :::
 
-`WeylLib` also holds theorems that are not yet reachable from surface syntax:
+`WeylLib` also holds theorems that are not reachable from surface syntax:
 
 | File | Content |
 | --- | --- |

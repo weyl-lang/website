@@ -79,11 +79,11 @@ function buildSidebar(
 }
 
 const enSidebar = buildSidebar(path.resolve(__dirname, '../en/docs'), '/en/docs', 'Draft')
+const zhSidebar = buildSidebar(path.resolve(__dirname, '../zh/docs'), '/zh/docs', '设计稿')
 
 export default defineConfig({
   lang: 'en-US',
   outDir: '../dist',
-  srcExclude: ['zh/**'],
   cleanUrls: true,
   lastUpdated: false,
   sitemap: {
@@ -150,6 +150,42 @@ export default defineConfig({
         },
         footer: {
           message: 'Weyl v0.1 · MIT License',
+        },
+      },
+    },
+    zh: {
+      label: '简体中文',
+      lang: 'zh-CN',
+      link: '/zh/',
+      title: 'Weyl',
+      description:
+        '面向理论凝聚态物理推导的声明式领域特定语言（DSL）与 Rust 编译器。数值携带误差标签，结果由独立的数值或解析裁判核验。',
+      themeConfig: {
+        nav: [
+          { text: '概览', link: '/zh/' },
+          { text: '下载', link: '/zh/download' },
+          { text: '示例', link: '/zh/examples' },
+          { text: '文档', link: '/zh/docs/getting-started', activeMatch: '^/zh/docs/' },
+        ],
+        sidebar: {
+          '/zh/docs/': zhSidebar,
+        },
+        outline: {
+          level: [2, 3],
+          label: '本页目录',
+        },
+        docFooter: {
+          prev: '上一页',
+          next: '下一页',
+        },
+        returnToTopLabel: '返回顶部',
+        sidebarMenuLabel: '菜单',
+        darkModeSwitchLabel: '外观',
+        lightModeSwitchTitle: '切换到浅色模式',
+        darkModeSwitchTitle: '切换到深色模式',
+        skipToContentLabel: '跳转到内容',
+        footer: {
+          message: 'Weyl v0.1 · MIT 许可证',
         },
       },
     },

@@ -1,100 +1,66 @@
 ---
 title: External Interop & Ecosystem Integration
-description: Weyl's build-vs-reuse philosophy, four-tier interop hierarchy, bridges to Mathematica/FORM/SymPy/GAP/QuSpin/Julia/SDPB, and the `External` source tag for external results.
+description: What Weyl builds and what it reuses, the order in which it reaches external code, the `weyl-ffi` boundary (C ABI, Python, Eigen, LAPACK, ARPACK, ITensor, HDF5), SDP and quantum backends, and the `External` source tag.
 group: Compilers & AI Scheduling
 subgroup: Ecosystem Interop
 order: 22
 ---
 
-Theoretical and computational physics already possess decades of battle-tested engines—FORM for external-memory term streams, GAP for finite-group character tables, msolve for modular Gröbner bases, QuSpin/XDiag for sparse diagonalization, ITensor/TeNPy for tensor networks, SDPB/Clarabel for semidefinite programming, and Lean 4 / Mathlib for formal proofs. Weyl refuses to reinvent these wheels, following a strict engineering rule: **build only what does not exist elsewhere**.
+Weyl implements only what no existing tool provides: the physics type system, error tags, the pCUT and cluster-expansion engine, and the independent oracles with the MCP sandbox. Everything else comes from established engines. Their numerical output enters as an estimate with an `External` source; their symbolic output enters as a candidate that Weyl verifies exactly before it can be `Exact`.
 
-Weyl's irreplaceable core consists of just four bespoke components: the physics type system for statically checking statistics, conserved charges, irreps, and anyon condensation across arbitrary lattice sizes; error tags providing static and runtime propagation of truncation, extrapolation, and sampling errors; a general pCUT and multivariate cluster-expansion engine spanning coefficient recursion, state-filtered $T_n$ action, and rational reconstruction; and independent oracles paired with sandboxed, zero-write-access MCP scheduling for LLMs. Every other algebraic or numerical engine is reused through a disciplined interoperability hierarchy.
+## Build or Reuse
 
-## Build-vs-Reuse Decision Matrix
+| Component | Existing tools | What Weyl does |
+| --- | --- | --- |
+| Term streams (`weyl-cas`) | FORM, Symbolica | Its own sort-merge with external spill ([Symbolic CAS](./symbolic-cas)) |
+| Modular lift (`weyl-num`) | FiniteFlow, FireFly | CRT and Wang reconstruction under an a priori bound |
+| Pauli/Clifford (`weyl-canonical`) | Stim, QuantumClifford.jl | Its own symplectic tableau; test vectors generated with Stim |
+| Exact diagonalization (`weyl-oracle`) | QuSpin, XDiag, HΦ | Its own stabilizer reduction; the reduced model is exported for a second solver |
+| Finite groups (`weyl-topo`) | GAP, SageMath | Groups, character tables, $H^2(G,U(1))$ and $D(G)$ computed in Rust |
+| Gröbner bases over $\mathbb{F}_p$ (`weyl-num`) | msolve | Built-in Buchberger, or `msolve` when `WEYL_MSOLVE` is set |
+| Universal theorems | Lean 4, Mathlib | Goals are translated and checked by an external `lean` process |
+| E-graphs, big integers | `egg`, `num-bigint` | Used directly as Rust dependencies |
 
-The table below defines the boundary between Weyl's bespoke crates and mature ecosystem tools:
+External code is reached in this order, and a lower tier is used only when the higher one cannot do the job:
 
-| Weyl Module | Mature Implementations | Phase 1 Strategy | Re-evaluation Trigger |
-| --- | --- | --- | --- |
-| Term streams (`weyl-cas`) | FORM, Symbolica | In-memory hash merge + sorted output; defer external spill | Peak RAM exceeds 50% of node budget |
-| Modular lift (`weyl-num`) | FiniteFlow, FireFly | CRT + a priori bound Wang lift; defer rational interpolation | Phase 2 symbolic parameters |
-| Pauli/Clifford (`weyl-canonical`) | Stim, QuantumClifford.jl | Bit-packed symplectic tableau; cross-check against Stim | Never |
-| ED oracle (`weyl-oracle`) | QuSpin, XDiag, HΦ | Independent stabilizer reduction; export reduced model for cross-checks | When off-the-shelf ED lacks `Dd` or sector support |
-| Finite groups (`weyl-topo`) | GAP, SageMath | Offline GAP JSON tables committed in-repo; verified in-kernel | Never |
-| Gröbner & proofs | msolve, Lean 4 | External process + exact verification in `weyl-num` / Lean | Never |
-| E-Graph & bigint | `egg`, `num-bigint` | Direct pure-Rust crate dependencies | Evaluate `egglog` in Phase 2 |
+1. **Data or scripts, run out of process**: FORM, GAP, msolve, QuSpin, TeNPy, ITensors.jl, CSDP, Lean.
+2. **C ABI** (`weyl-ffi`): LAPACK, ARPACK, Julia `ccall`, any C caller.
+3. **Python extension** (PyO3): NumPy, SciPy, TeNPy.
+4. **C++ through `cxx`**: Eigen, ITensor v3. C++ exceptions arrive in Rust as `Err`.
 
-## Four-Tier Interop Priority & License Isolation
+GPL engines such as FORM and GAP are only run as separate processes and never linked into `weylc`. The repository is MIT-licensed.
 
-To keep the compiler core 100% pure Rust (guaranteeing determinism, memory safety, and data-race freedom), Weyl integrates external software in four strict priority tiers—**never dropping to a lower tier when a higher one suffices**:
+## Symbolic Tools
 
-| Priority | Integration Mechanism | Target Ecosystem | Key Benefits & Constraints |
-| --- | --- | --- | --- |
-| **1 (Default)** | Emit data or scripts; run out-of-process | FORM, GAP, msolve, SDPB, QuSpin, TeNPy, Mathematica | Zero link coupling, clean GPL/commercial isolation, auditable artifacts |
-| **2** | Stable C ABI (`bindgen` `-sys` / `weyl-ffi`) | LAPACK, ARPACK, Julia `ccall`, Clarabel | Zero-copy array exchange without C++ ABI fragility |
-| **3** | PyO3 Python extension (`cdylib`) | Python, NumPy, SciPy, SymPy, TeNPy | Exposes `SeriesTable` and `LinearOperator` natively |
-| **4 (Last resort)** | Safe `cxx` C++ bridge | ITensor C++, Eigen, MLIR C++ API | Strictly for template-only C++ libraries; exceptions mapped to `Result` |
+**msolve.** In the modular route of `solve`, the reduced Gröbner basis over $\mathbb{F}_p$ comes either from the built-in Buchberger implementation or, with `WEYL_MSOLVE` set to the program, from `msolve` run on an input file (characteristic below $2^{31}$, killed after its wall-time limit). An engine that cannot be run or prints something unreadable is an error, not a silent fallback. Reconstruction across embeddings of $\mathbb{Q}(\zeta_n)$ and across primes, and the exact check, stay in `weyl-num`, so msolve never decides what is `Exact`.
 
-::: warning License & Oracle-Independence Boundaries
-Because FORM and GAP are GPL-licensed and Symbolica carries commercial restrictions, Weyl invokes them strictly as **external processes or offline data generators**—never linking them into `weylc`—keeping the main repository cleanly dual-licensed under Apache-2.0 / MIT. Equally important, exporting a reduced effective Hamiltonian to QuSpin or SciPy treats the external solver strictly as a **second implementation** with zero shared code along the pCUT path, while stabilizer reduction itself remains independently implemented inside `weyl-oracle`.
-:::
-
-## Symbolic Interop: Mathematica, FORM, SymPy & GAP
-
-### 1. Mathematica, FORM & SymPy Expression Exchange
-
-Weyl exports verified `SeriesTable` outputs (univariate or multivariate rational series) and SIR templates in standardized JSON and native CAS formats. When intermediate term streams exceed single-node RAM budgets, KIR streams can be emitted as canonical `.frm` scripts to cross-check against FORM's external-memory sort-merge engine, with the resulting outputs re-verified by `weyl-num`. For interactive analysis, Weyl also exports exact rational series (`Rational[p, q]` for Mathematica or `sympy.Rational(p, q)` for SymPy) alongside parameterized Hamiltonians so physicists can inspect analytic continuations, plot dispersions, or diff term-by-term against legacy notebooks.
-
-```bash
-# Export verified multivariate series to SymPy, Mathematica, or JSON
-$ weylc export-series examples/toric_boundary.weyl --format=sympy -o gap_series.py
-$ weylc export-series examples/toric_boundary.weyl --format=mathematica -o gap_series.wl
-```
-
-The emitted `gap_series.py` preserves exact rational coefficients and error metadata for direct SymPy diffing:
-
-```python
-from sympy import Rational, symbols
-x, k1, k2 = symbols("x kappa1 kappa2")
-# Emitted by weylc export-series (Trunc: Box(total_order=12), Epi: Exact)
-gap_series = Rational(2, 1) - Rational(2, 1)*x - Rational(1, 2)*x**2 + Rational(3, 4)*x*k1
-```
-
-### 2. Finite Groups & Character Tables with GAP (`weyl-topo`)
-
-For non-abelian quantum double models $D(G)$ (such as $S_3, A_4, D_n$), group-theoretic data—conjugacy classes, centralizers, character tables, modular $S$/$T$ matrices, and 3-cocycles $\omega \in H^3(G, U(1))$—are designed to be generated offline by GAP as deterministic, versioned JSON tables committed alongside the repository rather than hand-reimplemented in Rust. *Current status: no GAP tables are shipped yet; `weyl-topo` currently computes groups, character tables (Burnside–Dixon), $H^2(G, U(1))$, and the $D(G)$ data itself, while an unrun generator script resides at `tools/gen_group_tables.g`.* Regardless of origin, `weyl-topo` **never blindly trusts** imported tables; it independently checks the defining algebraic identities over $\mathbb{Q}(\zeta_n)$:
+**GAP.** `weyl-topo` computes groups, character tables (Burnside–Dixon), $H^2(G, U(1))$ and quantum-double data itself. The script `tools/gen_group_tables.g` is meant to generate tables offline; no GAP table is shipped. Any table, computed or imported, must pass exact identities over $\mathbb{Q}(\zeta_n)$:
 
 $$S^\dagger S = I, \qquad (ST)^3 = S^2 = C, \qquad N_{ab}^c = \sum_d \frac{S_{ad} S_{bd} S_{cd}^*}{S_{0d}} \in \mathbb{Z}_{\ge 0}$$
 
-Only tables passing exact verification are admitted into the `Exact` type-checking layer.
+**Lean 4.** `weyl-lean` writes theorem goals as Lean source and lets Lean's kernel decide ([Lean proving](./lean-proving)).
 
-### 3. Gröbner Bases (`msolve`) & Formal Proofs (Lean 4)
+There is no exporter to Mathematica, SymPy or FORM.
 
-::: warning Current status
-`msolve` is not called. The `solve` statement runs on an in-process implementation in `weyl-num` (`solve/modular.rs`): Buchberger over $\mathbb{F}_p$ under every embedding of $\mathbb{Q}(\zeta_n)$, Vandermonde interpolation, CRT, and exact verification in $\mathbb{Q}(\zeta_n)$, with exact Buchberger as the fallback. Delegating the $\mathbb{F}_p$ step to `msolve` remains the plan for systems too large for that.
-:::
+## Exact Diagonalization Models (`weylc export-ed`)
 
-For Phase 2 polynomial system solving (`solve for ... such that ...`), Weyl passes linearly reduced modular ideals out-of-process to `msolve` to compute monic reduced Gröbner bases over $\mathbb{F}_p$, lifts back to $\mathbb{Q}(\zeta_n)$ via Vandermonde interpolation and CRT, and verifies two-way ideal containment plus zero S-polynomial reduction inside `weyl-num`. Similarly, `weyl-lean` translates Weyl theorem goals into Lean 4 source files checked by an external `lean` process.
+The stabilizer reduction in `weyl-oracle` leaves an ordinary sparse eigenproblem. `weylc export-ed` writes it as `ed_model.json` (schema `weyl.ed-model`: translation symmetry, momentum blocks, named Wilson loops, reference states) with two runners, `solve_ed.py` (NumPy/SciPy) and `solve_ed_quspin.py` (QuSpin `user_basis`). The QuSpin runner writes `weyl.ed-energies` with a posteriori error bounds and reference-state overlaps; `weyl_oracle::check_ed_external` validates them against the exported model before the ray-sweep residual test.
 
-## Numerical Interop: Python, Julia & `weyl.ed-model`
-
-### 1. Exporting Reduced ED Models (`weylc export-ed`)
-
-As implemented in `weyl-oracle/src/export.rs`, stabilizer reduction is Weyl's unique contribution, leaving behind a standard sparse eigenproblem. `weylc export-ed` serializes that reduced problem using the `weyl.ed-model` schema—including translation symmetry, momentum blocks, named Wilson loops, and reference states—alongside two standalone runners: `solve_ed.py` (NumPy/SciPy) and `solve_ed_quspin.py` (QuSpin `user_basis`). `solve_ed_quspin.py` writes `weyl.ed-energies` with certified a posteriori error bounds and reference-state overlaps, which `weyl-oracle::check_ed_external` validates against the exported model before applying the ray-sweep residual protocol:
+```bash
+$ weylc export-ed examples/toric_boundary.weyl --size-l 12 --height-w 2 --at J=1,x=1/10 --out ed_out
+$ python3 ed_out/solve_ed.py ed_out/ed_model.json
+[solve_ed] vacuum (k=0):       weyl=-24.1829310400  scipy=-24.1829310400  diff=1.1e-14  OK
+[solve_ed] one-particle (k=π): weyl=-22.3910482200  scipy=-22.3910482200  diff=1.8e-14  OK
+$ python3 ed_out/solve_ed_quspin.py ed_out/ed_model.json
+```
 
 ```json
 {
   "schema": "weyl.ed-model",
   "n_eff": 24,
   "constant": "-48/1",
-  "z_terms": [
-    { "mask": "0x3", "coeff": "-1/1" },
-    { "mask": "0x6", "coeff": "-1/1" }
-  ],
-  "x_terms": [
-    { "mask": "0x1", "coeff": "-1/10" },
-    { "mask": "0x5", "coeff": "-1/20" }
-  ],
+  "z_terms": [{ "mask": "0x3", "coeff": "-1/1" }, { "mask": "0x6", "coeff": "-1/1" }],
+  "x_terms": [{ "mask": "0x1", "coeff": "-1/10" }, { "mask": "0x5", "coeff": "-1/20" }],
   "sectors": [
     { "name": "vacuum", "momentum": "0", "dimension": 352, "expected": { "0": -24.18293104 } },
     { "name": "one-particle", "momentum": "pi", "dimension": 348, "expected": { "pi": -22.39104822 } }
@@ -102,82 +68,70 @@ As implemented in `weyl-oracle/src/export.rs`, stabilizer reduction is Weyl's un
 }
 ```
 
-### 2. Python (PyO3), C / Julia (C ABI) and C++ (`cxx`) in `weyl-ffi`
+## `weyl-ffi`
 
-`weyl-ffi` is the thin interop layer. It builds as an `rlib` and a `cdylib`; no core crate depends on it, and everything that crosses it is a double: foreign code is a numerical back end or a second implementation for checks, never a source of exact values.
+`weyl-ffi` builds as an `rlib` and a `cdylib`. No core crate depends on it, and every number that crosses it is an `f64`: foreign code is a numerical backend or a second implementation for checks, never a source of exact values. Kernels that ask for double-double precision are refused (`WEYL_E_PRECISION`).
 
-On the outbound side, the C ABI (`include/weyl.h`, `libweyl_ffi.so`) exposes the kernels produced by `weylc dump-ir --emit tir-json` behind a single opaque handle; functions return `0` or a negative `WEYL_E_*` status code, strings are released with `weyl_string_free`, no panic ever unwinds into the caller, and a C program compiled with `-Wall -Wextra -Werror` exercises the library in the test suite. Enabling the `python` feature builds a PyO3 extension exposing the `weyl` module—providing `Kernels.from_json`, `eval`, `eval_at`, `apply`, `matrix`, `spectrum(index, backend)`, `cross_check`, and `backends()`—which can be loaded by linking or copying `libweyl_ffi.so` as `weyl.so` or building with maturin.
-
-On the inbound side, the `eigen` feature wraps Eigen's `SelfAdjointEigenSolver` via `cxx` behind an opaque `DenseSolver`, declaring fallible functions with `-> Result<_>` so that C++ exceptions (such as `std::invalid_argument` for a non-symmetric matrix or `std::out_of_range`) arrive in Rust as `Err` rather than unwinding. Enabling the `lapack` feature calls LAPACK's `dsyev` through its Fortran ABI using declarations generated at build time by `bindgen` from `cabi/lapack_abi.h`.
-
-The three eigensolvers (a Jacobi reference written in Rust, Eigen, LAPACK) are run against one another by `cross_check`; on the four-site transverse-field Ising kernel of the tests they agree to $10^{-10}$.
+**Outbound.** The C ABI (`include/weyl.h`) exposes the kernels of `weylc dump-ir --emit tir-json` behind one opaque handle. Functions return `0` or a negative `WEYL_E_*` code, strings are released with `weyl_string_free`, and no panic unwinds into the caller. The `python` feature builds the `weyl` module (`Kernels`, `NativeKernels`, `NeuralRuntime`). Vectors are exchanged as NumPy arrays without copying, and an output that overlaps its input is rejected.
 
 ```c
-#include "weyl.h"
-
 char *error = NULL;
-weyl_kernels *ks = weyl_kernels_from_json(json, &error);     /* NULL + message on failure */
-size_t n = weyl_kernel_size(ks, 1);                           /* dimension of a matvec kernel */
-int rc = weyl_kernel_apply(ks, 1, input, output, n);          /* 0, or WEYL_E_LENGTH, … */
-double e;  weyl_kernel_eval(ks, 0, 0.1, &e);                  /* a series at x = 0.1 */
+weyl_kernels *ks = weyl_kernels_from_json(json, &error);   /* NULL and a message on failure */
+size_t n = weyl_kernel_size(ks, 1);
+int rc = weyl_kernel_apply(ks, 1, input, output, n);        /* 0, or WEYL_E_LENGTH, … */
 weyl_kernels_free(ks);
 ```
 
 ```julia
-# The same library from Julia
 ks = ccall((:weyl_kernels_from_json, "libweyl_ffi"), Ptr{Cvoid}, (Cstring, Ptr{Ptr{UInt8}}), json, C_NULL)
 rc = ccall((:weyl_kernel_apply, "libweyl_ffi"), Cint,
            (Ptr{Cvoid}, Csize_t, Ptr{Float64}, Ptr{Float64}, Csize_t), ks, 1, x, y, length(x))
 ```
 
-::: warning What `weyl-ffi` does not do
-Kernels that ask for double-double precision are refused (`WEYL_E_PRECISION`); there is no `scipy.sparse.linalg.LinearOperator` wrapper, no ITensor binding, and no Arrow / HDF5 writer. The columnar schema below is the planned exchange format, not an implemented one. The features need Eigen's headers (`WEYL_EIGEN_INCLUDE`), liblapack and libclang (`WEYL_LAPACK_LIB_DIR`, `LIBCLANG_PATH`), and the Python development files.
-:::
+**Inbound.** Each foreign library is a Cargo feature:
 
-#### Arrow / HDF5 Columnar Exchange Schema (planned)
-
-To preserve **exact rational precision** and **error-lattice metadata** across Pandas, Polars, DataFrames.jl, and TeNPy pipelines, Weyl's columnar exports are to follow a fixed schema:
-
-| Column | Arrow / HDF5 Type | Semantics |
+| Feature | Library | Use |
 | --- | --- | --- |
-| `observable` | `Utf8` | Observable identifier (e.g. `e0`, `gap_k_pi`) |
-| `total_order` | `UInt32` | Total multivariate degree $n = \sum_i e_i$ |
-| `exponents` | `List<UInt16>` | Exponent vector $[e_x, e_{\kappa_1}, e_{\kappa_2}]$ |
-| `coeff_num` / `coeff_den` | `Utf8` | Arbitrary-precision decimal numerator/denominator (no `f64` loss) |
-| `coeff_f64` | `Float64` | Convenience double-precision preview for plotting only |
-| `err_trunc` / `err_epi` | `Utf8` | Serialized truncation and epistemic error-lattice tags |
+| `eigen` | Eigen `SelfAdjointEigenSolver` via `cxx` | Dense eigenvalues, cross-checked against the Rust Jacobi reference |
+| `lapack` | LAPACK `dsyev` via the Fortran ABI | Same |
+| `arpack` | ARPACK `dsaupd`/`dseupd` | Lowest eigenpairs of a large matvec kernel by reverse communication; one process-wide lock, since ARPACK keeps state in `SAVE` variables |
+| `itensor` | ITensor v3 via `cxx` | DMRG ground state of a Pauli Hamiltonian, returning energy, variance $\langle H^2\rangle - \langle H\rangle^2$ and largest bond dimension; runs are serialized and reseeded, so a seed fixes the result |
+| `hdf5` | HDF5 ≥ 1.10 C API | `Kernels::write_hdf5`: one group per kernel with its kind, description and error grade, its numbers as datasets, and its full TIR JSON as `tir_json`, the only place exact values are kept; a null dataspace reads as an error |
 
-## Quantum Bootstrap & SDP Solver Export (SDPB / Clarabel) <Badge type="warning" text="Draft" />
+Without any feature, `Kernels::tenpy_script` and `Kernels::itensor_script` turn a full-basis matvec kernel into a runnable TeNPy or ITensors.jl DMRG script whose Pauli strings are merged exactly; the script prints `{"energy": …}`. On the four-site transverse-field Ising kernel of the tests, the Jacobi, Eigen and LAPACK solvers agree to $10^{-10}$.
 
-In Phase 2/3 quantum many-body bootstrap workflows, Weyl's symbolic kernel constructs symmetry-block-diagonalized Hermitian positivity matrices $M(\vec{c}) \succeq 0$ with exact rational coefficients, then exports `TirKernel::SdpBlock` to specialized semidefinite solvers. For high-precision (256–1024 bit) conformal and many-body bootstrap runs, Weyl emits standard Polynomial Matrix Program (PMP) JSON/XML inputs targeting arbitrary-precision SDPB, whereas Clarabel (via pure Rust or its C ABI) serves for fast double-precision prototyping and feasibility scans.
+Feature requirements: Eigen headers (`WEYL_EIGEN_INCLUDE`), liblapack (`WEYL_LAPACK_LIB_DIR`), libarpack (`WEYL_ARPACK_LIB_DIR`), libhdf5 (`WEYL_HDF5_LIB_DIR`), a built ITensor tree (`WEYL_ITENSOR_DIR`), and the Python development files.
 
-```bash
-# Export reduced ED model and run standalone NumPy/SciPy or QuSpin user_basis cross-check
-$ weylc export-ed examples/toric_boundary.weyl --size-l 12 --height-w 2 --at J=1,x=1/10 --out ed_out
-$ python3 ed_out/solve_ed.py ed_out/ed_model.json
-[solve_ed] vacuum (k=0):       weyl=-24.1829310400  scipy=-24.1829310400  diff=1.1e-14  OK
-[solve_ed] one-particle (k=π): weyl=-22.3910482200  scipy=-22.3910482200  diff=1.8e-14  OK
-$ python3 ed_out/solve_ed_quspin.py ed_out/ed_model.json   # writes weyl.ed-energies for check_ed_external
+## SDP Solving (`weylc sdp`)
 
-# Export quantum bootstrap positivity blocks to SDPB
-$ weylc export-sdp examples/ising_bootstrap.weyl --solver=sdpb --precision=512 -o pmp.json
-$ pmp2sdp --precision=512 -i pmp.json -o sdp_out && sdpb --precision=512 -s sdp_out
+`weylc sdp problem.json -o blocks.json` exports an affine SDP (named variables, objective sense, exact rational upper-triangle entries per block) as one kernel holding the objective followed by row-major PSD blocks. `--solve solution.json` also solves it:
+
+- the built-in solver is a dense primal–dual interior-point method (infeasible start, HKM direction, Mehrotra predictor–corrector);
+- `--csdp csdp` instead writes an SDPA sparse file and runs CSDP.
+
+The solution records objective, dual bound, relative gap, primal and dual infeasibility, the variables, and each block's slack, slack spectrum and dual matrix. Its status is `optimal`, `inaccurate`, `primal_infeasible` (the dual matrices are then a Farkas certificate), `unbounded` (the variables are then an improving ray), `iteration_limit` or `stalled`; the exit status is 0 only for `optimal`. When no variable enters any block, the blocks are constant and the problem is decided exactly: optimal if every block is PSD, otherwise primal infeasible with a rank-one Farkas certificate. In Python, `Kernels.solve_sdp(index)` returns the same record. The numbers carry the source's error tag and never become exact.
+
+```console
+$ weylc sdp examples/spectral_sdp.json -o blocks.json --solve solution.json
 ```
 
-## Source Tags for External Results <Badge type="warning" text="Draft" />
+## Quantum Circuits (`weylc quantum`)
 
-Whenever an external tool's output enters a Weyl derivation, the compiler adds the source `EpiSource::External(name)` to its error tag. `name` is a string, usually the tool name, displayed as `Epi{name}`; versions, precision and other parameters are not part of the tag:
+A full-basis Hermitian matvec kernel can be run as a time evolution:
+
+```console
+$ weylc quantum kernels.json --hamiltonian 0 --observable 1 --initial 5 \
+    --time 1.0 --steps 40 --order 2 --shots 10000 --qasm circuit.qasm --job job.json
+```
+
+The Hamiltonian's Pauli terms become a first- or second-order product formula for $e^{-iHt}$, written as OpenQASM 3 over `qubit[n] q` (qubit $i$ is bit $i$ of the basis index; the identity part is a `gphase`). The job file records the Hamiltonian, observable, sector, initial basis state, Trotter settings, shots, seed and noise model, with a rigorous commutator bound on the product formula's state error. The built-in statevector backend runs the program as read back from the OpenQASM text, optionally with depolarizing noise after each gate (`--single`, `--two`, `--trajectories`), and samples each observable term `--shots` times (0 reads the statevector exactly). The result gives the estimate, its standard error, a Hoeffding half-width at confidence $1 - 10^{-3}$, and the Trotter bound on the expectation. Its error tag lists the backend, the Trotter bound, the samples and the noise; it is never `Exact`.
+
+## The `External` Source Tag
+
+A quantity that comes from outside the compiler is declared with its uncertainty and source:
 
 ```weyl
-// SDPB bounds carry the External("sdpb") source and cannot be used as Exact
-let lower_bound: Scalar<Epi{sdpb}> =
-    import_sdpb("runs/ising_bootstrap/out.txt")
-
-// Only results re-checked by Weyl's exact kernel are Exact
-let verified_groebner: Ideal<Exact> =
-    verify_groebner(import_msolve("runs/d_s3_boundary.ms"))
+given  E_b : energy ± σ from sdpb
 ```
 
-::: tip Provenance Invariants
-External numerical results (from QuSpin, SciPy, ITensor, or SDPB) always carry an `External` source and may serve only as `compare` oracles, extrapolation inputs, or numerical bounds. External symbolic candidates (such as msolve Gröbner bases, GAP character tables, or FORM outputs) likewise enter as untrusted candidates and are promoted to `Exact` **only after independent exact verification** inside Weyl's trusted kernel.
-:::
+Its error tag gets the epistemic source `EpiSource::External("sdpb")`, shown as `Epi{sdpb}`. The name is a free string; versions and precision are not part of the tag. Values from foreign solvers (QuSpin, SciPy, ITensor, CSDP, the quantum backend) may serve only as oracle comparisons, extrapolation inputs or numerical bounds. Symbolic candidates (msolve bases, imported group tables) become `Exact` only after Weyl's own exact verification.

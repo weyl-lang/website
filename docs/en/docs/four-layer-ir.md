@@ -1,6 +1,6 @@
 ---
 title: IRs and Crate Layout
-description: What weylc's four intermediate representations (HIR, SIR, KIR, TIR) hold and when each lowers to the next, how the 18 workspace crates are layered, the main cross-crate traits, and how Weyl talks to external software.
+description: What weylc's four intermediate representations (HIR, SIR, KIR, TIR) hold and when each lowers to the next, how the 19 workspace crates are layered, the main cross-crate traits, and how Weyl talks to external software.
 group: Getting Started & Language
 subgroup: Compiler Architecture
 order: 4
@@ -15,7 +15,7 @@ The symbolic part of `weylc` does not use LLVM IR or MLIR. The reason is concret
 | HIR | The source program after name resolution and type checking | `HirModule`, `Item`, `Expr`, `TypeTable` | Always; deterministic translation to SIR |
 | SIR | Translation-invariant Hamiltonian templates plus a DAG of derivation steps | `SirModel`, `TermTemplate`, `DeriveGraph`, `PassNode` | A pass has fixed clusters, sectors and order; templates are instantiated into KIR |
 | KIR | Flat term streams: fixed header + prime-field coefficients + monomial bytes | `TermHeader`, `Stream<F>`, `KirOp` | Rational coefficients have been recovered by CRT; TIR is generated |
-| TIR | Numerical kernels with no symbolic content: mat-vec, series coefficient tables | `TirKernel` | Interpreted, or compiled by Cranelift JIT / MLIR AOT |
+| TIR | Numerical kernels with no symbolic content: mat-vec, tensor and affine maps, series tables | `TirKernel` | Interpreted, or compiled by Cranelift JIT / MLIR AOT |
 
 The oracle (`weyl-oracle`) does not go through SIR → KIR. It reads the original Hamiltonian from HIR, builds its own `TirKernel::MatVec` for exact diagonalization, and reports the result (`Verdict`, `OracleDiag`) to the Pass Manager. A bug in the expansion code therefore cannot appear on both the checked and the checking side.
 
@@ -53,7 +53,7 @@ pub enum Expr {
 
 ### SIR
 
-SIR writes the Hamiltonian as templates of the form "local operator in a unit cell + translation orbit" (`TermTemplate`) and compiles `expand`, `estimate`, `compare` and similar statements into a dataflow DAG (`DeriveGraph`). The Pass Manager, equality saturation with `egg` / `egglog`, and LLM scheduling all operate on this layer only:
+SIR writes the Hamiltonian as templates of the form "local operator in a unit cell + translation orbit" (`TermTemplate`) and compiles `expand`, `estimate`, `compare` and similar statements into a dataflow DAG (`DeriveGraph`). The Pass Manager, equality saturation with `egg`, and LLM scheduling all operate on this layer only:
 
 ```rust
 pub struct TermTemplate {
@@ -101,44 +101,44 @@ TIR holds only numerical kernels, with no reference to symbolic structure:
 
 ```rust
 pub enum TirKernel {
-    // matrix-free H·v for Lanczos
+    Tensor(TensorProgram),      // staged contractions (MPO actions)
+    AffineMap(AffineMap),       // sparse affine maps (IBP reductions, SDP blocks)
     MatVec { basis: SectorBasis, terms: Vec<PauliTerm>, precision: Precision },
-    // univariate rational series coefficients with their error tag
     SeriesTable { var: String, coeffs: Vec<Rational>, err: Err },
-    // multivariate version
     MultiSeriesTable { vars: Vec<String>, terms: Vec<(Vec<u32>, Rational)>, err: Err },
+    OperatorSeries { operator: FermionOperator, vars: Vec<String>, terms: Vec<(Vec<u32>, Rational)>, err: Err },
 }
-// Precision is F64 or DoubleDouble (about 106 mantissa bits)
 ```
 
-`weyl-tir` includes a reference interpreter. `weyl-jit-clif` compiles `MatVec` to native code with Cranelift; `weyl-mlir` lowers kernels to MLIR and, for ahead-of-time builds, runs the external `mlir-opt`, `mlir-translate` and `clang`.
+`weyl-tir` includes reference evaluators for every kind. `weyl-jit-clif` compiles them to native code with Cranelift ([JIT](./llvm-cranelift)). `weyl-mlir` lowers them to MLIR and compiles them ahead of time ([MLIR](./mlir)).
 
-## The 18 workspace crates
+## The 19 workspace crates
 
-The workspace has 18 crates; `weylc` provides both a library and the executable, the rest are libraries. Dependencies may only point from a higher layer to a lower one. `cargo xtask check-layers` checks this from `cargo metadata`, and allows only a few explicitly listed edges within a layer (e.g. `weyl-series → weyl-cas`).
+The workspace has 19 crates. `weylc` provides both a library and the executable; the rest are libraries. Dependencies may only point from a higher layer to a lower one. `cargo xtask check-layers` checks this from `cargo metadata`, and allows only a few explicitly listed edges within a layer (e.g. `weyl-series → weyl-cas`).
 
-| Layer | Crate | Purpose | Phase |
-| --- | --- | --- | --- |
-| 0 | `weyl-num` | Rationals, big integers, 63-bit prime fields, CRT, Wang rational reconstruction | P1 |
-| 0 | `weyl-syntax` | Lexer, recursive-descent parser, lossless `rowan` syntax tree | P1 |
-| 1 | `weyl-canonical` | Graded-algebra normal forms: symplectic Pauli strings (P1), fermions/bosons (P2) | P1 |
-| 1 | `weyl-topo` | Finite groups, anyon data of quantum doubles $D(G)$, Lagrangian subgroups, condensation | P1 |
-| 2 | `weyl-types` | Type checking, operator types, error tags | P1 |
-| 3 | `weyl-hir` | HIR / SIR definitions and HIR → SIR translation | P1 |
-| 4 | `weyl-cas` | KIR term streams, sort-merge, disk spill, finite-field reconstruction | P1 |
-| 4 | `weyl-series` | Knetter–Uhrig pCUT, cluster expansion, truncated series, dlog-Padé | P1 |
-| 4 | `weyl-egraph` | Equality saturation on SIR with `egg` / `egglog` | P1 |
-| 5 | `weyl-tir` | TIR definitions and reference interpreter | P1 |
-| 5 | `weyl-oracle` | Independent oracles: stabilizer-reduced ED, exact free fermions, residual fits | P1 |
-| 5 | `weyl-jit-clif` | TIR → Cranelift JIT | P1 |
-| 5 | `weyl-mlir` | TIR → MLIR, plus AOT compilation | P3 |
-| 5 | `weyl-neural-rt` | Neural-potential runtime with confidence fallbacks | P3 |
-| 5 | `weyl-ffi` | Outward interfaces: `cxx`, C ABI, PyO3 (all optional features) | P2 |
-| 6 | `weyl-mcp` | MCP protocol, JSON Schema validation of actions, telemetry, replay logs | P1 |
-| 6 | `weyl-lean` | Translation of Weyl claims to Lean 4 goals, counterexample pre-checks | P2 |
-| 6 | `weylc` | Compiler driver, Pass Manager, default scheduler, CLI | P1 |
+| Layer | Crate | Purpose |
+| --- | --- | --- |
+| 0 | `weyl-num` | Rationals, big integers, 63-bit prime fields, CRT, Wang reconstruction, double-double, GPU device |
+| 0 | `weyl-syntax` | Lexer, recursive-descent parser, lossless `rowan` syntax tree |
+| 1 | `weyl-canonical` | Graded-algebra normal forms: Pauli, fermion, boson, Majorana, spin-$S$, $\mathbb{Z}_N$ parafermion |
+| 1 | `weyl-topo` | Finite groups, anyon data of quantum doubles $D(G)$, Lagrangian subgroups, condensation |
+| 2 | `weyl-types` | Type checking, operator types, error tags |
+| 2 | `weyl-rep` | Group actions, representation and fusion rings, exact SU(2) recoupling |
+| 3 | `weyl-hir` | HIR / SIR definitions and HIR → SIR translation |
+| 4 | `weyl-cas` | KIR term streams, sort-merge, disk spill, finite-field reconstruction |
+| 4 | `weyl-series` | pCUT, cluster expansion, Schrieffer–Wolff, truncated series, dlog-Padé |
+| 4 | `weyl-egraph` | Equality saturation on SIR with `egg` |
+| 5 | `weyl-tir` | TIR definitions and reference evaluators |
+| 5 | `weyl-oracle` | Independent oracles: stabilizer-reduced ED, exact free fermions, residual fits |
+| 5 | `weyl-jit-clif` | TIR → Cranelift JIT |
+| 5 | `weyl-mlir` | TIR → MLIR, AOT compilation |
+| 5 | `weyl-neural-rt` | Neural-potential runtime with confidence fallbacks |
+| 5 | `weyl-ffi` | C ABI, PyO3, and optional foreign libraries |
+| 6 | `weyl-mcp` | MCP protocol, JSON Schema validation of actions, telemetry, replay logs |
+| 6 | `weyl-lean` | Translation of Weyl claims to Lean 4 goals, counterexample pre-checks |
+| 6 | `weylc` | Compiler driver, Pass Manager, default scheduler, CLI |
 
-The driver and Pass Manager of `weylc` live in its library; `main.rs` only dispatches subcommands (`check`, `fmt`, `dump-ir`, `explain`, `run`, `mcp`, `replay`, `export-ed`, `theorem`, `diagram`, `sched-eval`). The MCP server is started with `weylc mcp`, and integration tests call the driver library directly.
+The driver and Pass Manager of `weylc` live in its library; `main.rs` only dispatches subcommands (`check`, `fmt`, `dump-ir`, `explain`, `run`, `mcp`, `replay`, `export-ed`, `theorem`, `diagram`, `sched-eval`, `mpo`, `sdp`, `quantum`, `neural`, `ibp`, and `compile` with the `mlir` feature). The MCP server is started with `weylc mcp`, and integration tests call the driver library directly.
 
 ## Main cross-crate traits
 
@@ -192,4 +192,4 @@ pub trait Pass {
 
 ## Working with external software
 
-The compiler itself is written entirely in Rust, and external physics software is integrated in a strict order of preference. The default route is to generate code or data files—exporting ITensor or TeNPy scripts, HDF5 or JSON coefficient tables, or SDP inputs from TIR—and execute them in a separate process, which also avoids linking GPL or commercially licensed libraries such as FORM, GAP, or Symbolica. When direct linking is warranted, C and Fortran libraries such as LAPACK and ARPACK are wrapped through `-sys` bindings generated by `bindgen`, while Python interoperability is handled by building `weyl-ffi` as a `cdylib` that exposes a `weyl` Python package through PyO3. Only when no C ABI exists (as with ITensor C++, Eigen, or a custom MLIR dialect) does Weyl resort to in-process C++ bindings via `cxx`, exposing narrow handles and converting C++ exceptions into `Result` values at the boundary; values returned by external libraries are never tagged `Exact`.
+The compiler is written in Rust. Foreign code is reached only through `weyl-ffi` or as separate processes, in the order given in [External Interop](./interop-ecosystem), and its values are never tagged `Exact`.

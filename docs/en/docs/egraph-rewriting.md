@@ -67,6 +67,8 @@ Unlike destructive term rewriting, e-graph rules perform only monotonic **unions
 
 Inside e-graph saturation, three local operator algebra rules govern how words simplify. The `pauli-mul` rule contracts adjacent same-site factors ($X_s X_s \leftrightarrow 1$, $X_s Y_s \leftrightarrow i Z_s$, $Y_s X_s \leftrightarrow -i Z_s$), inserting the reduced `Word` alongside phase wrappers `I1`/`I2`/`I3`. Complementing it, `sort-disjoint` applies associative-commutative (AC) reordering across disjoint sites, $A_s B_t \leftrightarrow B_t A_s$ ($s \neq t$), with Majorana and CAR fermionic extensions introducing `I2` ($-1$) according to inversion parity under graded commutation. Meanwhile, `phase-flatten` hoists nested `I1`/`I2`/`I3` nodes out of `Word` products and folds them modulo 4 in $\mathbb{Z}_4$ (for example, `i(neg(w))` $\leftrightarrow$ `neg-i(w)`).
 
+The zero operator is absorbing and final. `zero-absorb` sends every word, phase, adjoint or bracket with a zero argument to `Zero`, and a zero class is opaque: once a node has a zero child, no other rule rewrites it, and the zero class itself is never expanded. After absorption the zero class contains its own parents ($0 = 0 \cdot X$), so expanding them would feed the class back into itself and grow it without bound within one iteration. Likewise `word-flatten` drops an identity factor instead of splicing in its other words ($1 = 1 \cdot 1$). Extraction marks zero separately from the identity — both are the empty word — so a term with a zero factor extracts as `Zero` even when saturation stopped at its bound before absorption reached it. An unevaluated adjoint or bracket never extracts as a word: its count saturates instead of wrapping around.
+
 ### 2. Model-Level SIR Canonicalization Rules (`KNOWN_RULES`)
 
 Following e-graph extraction, model-level passes apply the rules cataloged in `weyl-egraph/src/proof.rs`:
@@ -142,7 +144,7 @@ pub enum RewriteRejection {
 }
 ```
 
-The checker enforces two non-negotiable run-time invariants (corresponding to **Conjecture 2: Preservation under Rewriting** in [Type System](./type-theory) §8; this is a per-rewrite run-time check, not a proven static metatheorem). First, exact normal-form equivalence expands both the source and rewritten `SirModel`s into linear combinations keyed by `NormalKey` with exact `ParamPoly` coefficients and checks that $M_{\text{before}} - M_{\text{after}} \equiv 0$; numerical oracles such as ED can **never** approve a rewrite:
+The checker enforces two non-negotiable run-time invariants (preservation is proven in Lean for models of Pauli rewriting and term-stream merging, [Type System](./type-theory#_8-1-proven-in-lean) §8.1; the e-graph rewrites themselves are checked one by one). First, exact normal-form equivalence expands both the source and rewritten `SirModel`s into linear combinations keyed by `NormalKey` with exact `ParamPoly` coefficients and checks that $M_{\text{before}} - M_{\text{after}} \equiv 0$; numerical oracles such as ED can **never** approve a rewrite:
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]

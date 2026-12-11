@@ -1,6 +1,6 @@
 ---
 title: 中间表示与 crate 结构
-description: weylc 的四层中间表示 HIR、SIR、KIR、TIR 各自存什么、何时下降到下一层，工作区 18 个 crate 的分层依赖，跨 crate 的主要 trait，以及与外部软件的对接方式。
+description: weylc 的四层中间表示 HIR、SIR、KIR、TIR 各自存什么、何时下降到下一层，工作区 19 个 crate 的分层依赖，跨 crate 的主要 trait，以及与外部软件的对接方式。
 group: 入门与语言基础
 subgroup: 编译器架构
 order: 4
@@ -15,7 +15,7 @@ order: 4
 | HIR | 经过名字解析和类型检查的源程序 | `HirModule`、`Item`、`Expr`、`TypeTable` | 确定性地整体翻译到 SIR |
 | SIR | 平移不变的哈密顿量模板，加上推导步骤组成的 DAG | `SirModel`、`TermTemplate`、`DeriveGraph`、`PassNode` | Pass 选定团簇、扇区和展开阶数后，实例化为 KIR |
 | KIR | 扁平的项流：定长头部 + 素数域系数 + 单项式字节串 | `TermHeader`、`Stream<F>`、`KirOp` | 用 CRT 重建出有理系数后，生成 TIR |
-| TIR | 与符号无关的数值内核：矩阵向量乘、级数系数表 | `TirKernel` | 解释执行，或交给 Cranelift JIT / MLIR AOT 编译 |
+| TIR | 与符号无关的数值内核：矩阵向量乘、张量与仿射映射、级数表 | `TirKernel` | 解释执行，或交给 Cranelift JIT / MLIR AOT 编译 |
 
 验证用的裁判（`weyl-oracle`）不走 SIR → KIR 这条路。它直接从 HIR 读取原始哈密顿量，自己构造 `TirKernel::MatVec` 做精确对角化，再把结果（`Verdict`、`OracleDiag`）交给 Pass Manager。这样展开代码里的错误不会同时出现在被检查方和检查方。
 
@@ -53,7 +53,7 @@ pub enum Expr {
 
 ### SIR
 
-SIR 把哈密顿量写成"单胞内的局域算符 + 平移轨道"形式的模板（`TermTemplate`），把 `expand`、`estimate`、`compare` 等语句编成数据流 DAG（`DeriveGraph`）。Pass Manager、基于 `egg` / `egglog` 的等式饱和以及 LLM 调度都只操作这一层：
+SIR 把哈密顿量写成"单胞内的局域算符 + 平移轨道"形式的模板（`TermTemplate`），把 `expand`、`estimate`、`compare` 等语句编成数据流 DAG（`DeriveGraph`）。Pass Manager、基于 `egg` 的等式饱和以及 LLM 调度都只操作这一层：
 
 ```rust
 pub struct TermTemplate {
@@ -101,44 +101,44 @@ TIR 只包含数值内核，不再引用任何符号结构：
 
 ```rust
 pub enum TirKernel {
-    // 无矩阵的 H·v，供 Lanczos 使用
+    Tensor(TensorProgram),      // 分阶段收缩（MPO 作用）
+    AffineMap(AffineMap),       // 稀疏仿射映射（IBP 约化、SDP 块）
     MatVec { basis: SectorBasis, terms: Vec<PauliTerm>, precision: Precision },
-    // 单变量有理级数系数表，附带误差标签
     SeriesTable { var: String, coeffs: Vec<Rational>, err: Err },
-    // 多变量版本
     MultiSeriesTable { vars: Vec<String>, terms: Vec<(Vec<u32>, Rational)>, err: Err },
+    OperatorSeries { operator: FermionOperator, vars: Vec<String>, terms: Vec<(Vec<u32>, Rational)>, err: Err },
 }
-// Precision 为 F64 或 DoubleDouble（约 106 位尾数）
 ```
 
-`weyl-tir` 自带一个参考解释器。`weyl-jit-clif` 用 Cranelift 把 `MatVec` 编译成本机代码；`weyl-mlir` 把内核降为 MLIR，提前编译时调用外部的 `mlir-opt`、`mlir-translate` 和 `clang`。
+`weyl-tir` 为每种内核提供参考求值器。`weyl-jit-clif` 用 Cranelift 把它们编译成本机代码（[JIT](./llvm-cranelift)）；`weyl-mlir` 把它们降为 MLIR 并提前编译（[MLIR](./mlir)）。
 
-## 工作区的 18 个 crate
+## 工作区的 19 个 crate
 
-工作区有 18 个 crate，其中 `weylc` 同时提供库和可执行文件，其余为库。依赖只能从上层指向下层，`cargo xtask check-layers` 读取 `cargo metadata` 检查这一点；同层之间只允许少数明确列出的依赖（例如 `weyl-series → weyl-cas`）。
+工作区有 19 个 crate，其中 `weylc` 同时提供库和可执行文件，其余为库。依赖只能从上层指向下层，`cargo xtask check-layers` 读取 `cargo metadata` 检查这一点；同层之间只允许少数明确列出的依赖（例如 `weyl-series → weyl-cas`）。
 
-| 层 | Crate | 职责 | 阶段 |
-| --- | --- | --- | --- |
-| 0 | `weyl-num` | 有理数、大整数、63 位素数域、CRT、Wang 有理重建 | P1 |
-| 0 | `weyl-syntax` | 词法、递归下降解析、`rowan` 无损语法树 | P1 |
-| 1 | `weyl-canonical` | 分次代数正规形：Pauli 串的辛表示（P1），费米子/玻色子（P2） | P1 |
-| 1 | `weyl-topo` | 有限群、量子双 $D(G)$ 的任意子数据、Lagrangian 子群、凝聚判定 | P1 |
-| 2 | `weyl-types` | 类型检查、算符类型、误差标签 | P1 |
-| 3 | `weyl-hir` | HIR / SIR 定义及 HIR → SIR 翻译 | P1 |
-| 4 | `weyl-cas` | KIR 项流、排序合并、外存溢写、有限域重建 | P1 |
-| 4 | `weyl-series` | Knetter–Uhrig pCUT、团簇展开、截断级数、dlog-Padé | P1 |
-| 4 | `weyl-egraph` | 基于 `egg` / `egglog` 的 SIR 等式饱和 | P1 |
-| 5 | `weyl-tir` | TIR 定义与参考解释器 | P1 |
-| 5 | `weyl-oracle` | 独立裁判：稳定子约化 ED、自由费米子精确解、残差拟合 | P1 |
-| 5 | `weyl-jit-clif` | TIR → Cranelift JIT | P1 |
-| 5 | `weyl-mlir` | TIR → MLIR，以及 AOT 编译 | P3 |
-| 5 | `weyl-neural-rt` | 神经网络势的运行时与置信度回退 | P3 |
-| 5 | `weyl-ffi` | 对外接口：`cxx`、C ABI、PyO3（均为可选特性） | P2 |
-| 6 | `weyl-mcp` | MCP 协议、动作的 JSON Schema 校验、遥测、重放日志 | P1 |
-| 6 | `weyl-lean` | 把 Weyl 声明翻译为 Lean 4 目标，反例预检 | P2 |
-| 6 | `weylc` | 编译驱动、Pass Manager、默认调度器、命令行 | P1 |
+| 层 | Crate | 职责 |
+| --- | --- | --- |
+| 0 | `weyl-num` | 有理数、大整数、63 位素数域、CRT、Wang 有理重建、double-double、GPU 设备 |
+| 0 | `weyl-syntax` | 词法、递归下降解析、`rowan` 无损语法树 |
+| 1 | `weyl-canonical` | 分次代数正规形：Pauli、费米子、玻色子、Majorana、自旋 $S$、$\mathbb{Z}_N$ 仲费米子 |
+| 1 | `weyl-topo` | 有限群、量子双 $D(G)$ 的任意子数据、Lagrangian 子群、凝聚判定 |
+| 2 | `weyl-types` | 类型检查、算符类型、误差标签 |
+| 2 | `weyl-rep` | 群作用、表示环与融合环、精确 SU(2) 重耦合 |
+| 3 | `weyl-hir` | HIR / SIR 定义及 HIR → SIR 翻译 |
+| 4 | `weyl-cas` | KIR 项流、排序合并、外存溢写、有限域重建 |
+| 4 | `weyl-series` | pCUT、团簇展开、Schrieffer–Wolff、截断级数、dlog-Padé |
+| 4 | `weyl-egraph` | 基于 `egg` 的 SIR 等式饱和 |
+| 5 | `weyl-tir` | TIR 定义与参考求值器 |
+| 5 | `weyl-oracle` | 独立裁判：稳定子约化 ED、自由费米子精确解、残差拟合 |
+| 5 | `weyl-jit-clif` | TIR → Cranelift JIT |
+| 5 | `weyl-mlir` | TIR → MLIR、AOT 编译 |
+| 5 | `weyl-neural-rt` | 神经网络势的运行时与置信度回退 |
+| 5 | `weyl-ffi` | C ABI、PyO3 与可选的外部库 |
+| 6 | `weyl-mcp` | MCP 协议、动作的 JSON Schema 校验、遥测、重放日志 |
+| 6 | `weyl-lean` | 把 Weyl 声明翻译为 Lean 4 目标，反例预检 |
+| 6 | `weylc` | 编译驱动、Pass Manager、默认调度器、命令行 |
 
-`weylc` 的驱动和 Pass Manager 放在库里，`main.rs` 只做子命令分发（`check`、`fmt`、`dump-ir`、`explain`、`run`、`mcp`、`replay`、`export-ed`、`theorem`、`diagram`、`sched-eval`）。MCP 服务由 `weylc mcp` 启动，集成测试直接调用驱动库。
+`weylc` 的驱动和 Pass Manager 放在库里，`main.rs` 只做子命令分发（`check`、`fmt`、`dump-ir`、`explain`、`run`、`mcp`、`replay`、`export-ed`、`theorem`、`diagram`、`sched-eval`、`mpo`、`sdp`、`quantum`、`neural`、`ibp`，以及启用 `mlir` 特性时的 `compile`）。MCP 服务由 `weylc mcp` 启动，集成测试直接调用驱动库。
 
 ## 跨 crate 的主要 trait
 
@@ -192,6 +192,4 @@ pub trait Pass {
 
 ## 与外部软件的对接
 
-编译器本身全部用 Rust 编写。需要对接外部物理软件时，默认优先采用进程隔离的离线导出方式：从 TIR 生成 ITensor / TeNPy 脚本、HDF5 / JSON 系数表或 SDP 输入文件，交由独立进程执行；这种做法同时也避免了链接 GPL 或商业许可库（如 FORM、GAP、Symbolica）带来的许可证约束。
-
-在确实需要进程内调用的场景下，C 与 Fortran 数值库（如 LAPACK、ARPACK）通过 `bindgen` 生成 `-sys` 绑定；Python 生态一侧则可将 `weyl-ffi` 编译为 `cdylib`，经由 PyO3 暴露 `weyl` Python 包。只有当目标库缺乏 C ABI（例如 ITensor C++、Eigen 或自定义 MLIR dialect）时，才借助 `cxx` 建立窄句柄的进程内绑定，并在 FFI 边界将 C++ 异常转换为 Rust 的 `Result`。无论采用哪种对接路径，外部库返回的结果都不会被标注为 `Exact`。
+编译器用 Rust 编写。外部代码只经 `weyl-ffi` 或独立进程接入，先后次序见[外部软件互操作](./interop-ecosystem)，其返回值永不标注为 `Exact`。

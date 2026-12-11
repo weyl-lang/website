@@ -22,7 +22,7 @@ Every `.weyl` file is a sequence of top-level statements introduced by 12 Englis
 | `check` | Triggers exact kernel verification on concrete finite instances | `check all claims for G = S₃, K ∈ subgroups(S₃)` |
 | `require` | Declares static/runtime error-gating thresholds and fallback clauses | `require uncertainty of x_c [at J = 1, κ₁ = 1/100] < 10⁻³ otherwise ...` |
 | `expand` | Requests a canonical perturbative expansion (pCUT / SW) in a sector | `expand H_eff ≔ pCUT of H around H₀ to O(x¹⁵)` |
-| `solve` | Solves algebraic consistency equations for unknown operator coefficients (Phase 2, modular Gröbner bases in `weyl-num`) | `solve for a such that a a = a, S[a] = a modulo G` |
+| `solve` | Solves algebraic consistency equations for unknown operator coefficients (exact Gröbner bases over $\mathbb{Q}(\zeta_n)$ in `weyl-num`) | `solve for a such that a a = a, S[a] = a modulo G` |
 | `estimate` | Extrapolates a truncated series, optionally at fixed parameters (output tagged Epistemic) | `estimate (x_c, zν) from Δ [at J = 1, κ₁ = 1/100] by dlog-Padé in x` |
 | `compare` | Invokes an independent analytical or numerical oracle | `compare H_eff with free fermions at κ₁ = κ₂ = 0` |
 | `theorem` | States a universally quantified theorem (falsify first, then Lean 4) | `theorem for all G, K : [A_v^K, T_l^K] = 0` |
@@ -106,7 +106,7 @@ claim  σˢ_xx − σˢ_yy : allowed
 
 Changing `B₁g` to `A₁g`, the nodal line to `k_x = 0`, or `M_z = 0` to `M_z : allowed` is rejected with `E0520` or `E0530`. Replacing `[C₂⊥ ‖ C₄z]` by `[E ‖ C₄z]` describes a ferromagnet, and both the moment and the $d$-wave spin conductivity claims flip.
 
-The compiler now derives these statements end-to-end from a momentum-space Hamiltonian—or directly from a real-space lattice hopping Hamiltonian mapped into momentum space via the `fourier of H_r` theory morphism—extracting `one-particle dispersion of H`, verifying `H : Hermitian, invariant under 𝒢, conserves N and Sᶻ`, and deciding every selection rule (`examples/altermagnet_selection.weyl`):
+The compiler derives these statements from a momentum-space Hamiltonian, or from a real-space hopping Hamiltonian through `fourier of H_r`: it extracts `one-particle dispersion of H`, verifies `H : Hermitian, invariant under 𝒢, conserves N and Sᶻ` and decides every selection rule (`examples/altermagnet_selection.weyl`):
 
 ```weyl
 units  ℏ = 1
@@ -226,5 +226,5 @@ struct Typed { ty: Ty, err: Err }                        // τ @ (I, E, m)
 ```
 
 ::: tip Run-Time Admissibility Check for High-Level Combinators
-After combinators like `stack`, `couple`, `gauge`, and `dual` expand into microscopic HIR terms, `check_admissible` erases the synthesized `ModelTy` to `OpTy` and compares it with the expansion's type (currently checking Hermiticity, fermion parity, algebra, strict indices, and grade, not charge or support). Any mismatch triggers internal compiler error `E0001`.
+After combinators like `stack`, `couple`, `gauge`, and `dual` expand into microscopic HIR terms, `check_admissible` erases the synthesized `ModelTy` to `OpTy` and compares it with the expansion's type (checking Hermiticity, fermion parity, algebra, strict indices, and grade, not charge or support). Any mismatch triggers internal compiler error `E0001`.
 :::

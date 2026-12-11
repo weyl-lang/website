@@ -86,7 +86,7 @@ A selection rule is a linear relation among components. Its terms take rational 
 
 `C₂⊥` names a twofold spin axis perpendicular to $z$ without saying which. It is accepted only together with `spin rotations about z`, which make all such axes equivalent; otherwise write `C₂x` or `C₂y` (`E0520`). The continuous rotations are carried by a finite stand-in: $C_4$ about $z$, or $C_6$ when a spin slot names `C₃z` or `C₆z` (which put the spin fiber in the hexagonal basis). The stand-in agrees with $SO(2)$ on tensors with fewer spin indices than its order, and a term or tensor with more is reported as not decided (`E0520`/`E0530`). A dispersion is decided under a spin group when it is a single band or a spin-½ doublet, off-diagonal spin terms (Rashba, Dresselhaus, `σˣ` exchange) included; with more labels, whose orbital or sublattice transformation is not declared, `invariant under 𝒢` is `E0520` (not decided). In the hexagonal basis, momenta are written `k_1`, `k_2`, `k_3` (see [Representation Theory](./representation-theory)).
 
-Replacing `[C₂⊥ ‖ C₄z]` by `[E ‖ C₄z]` turns the group into that of a ferromagnet: `Mᶻ = 0` is then rejected and the $d$-wave spin conductivity is forbidden. Beyond the built-in physical vocabulary (magnetization, electric polarization, orbital moment, charge and spin conductivity), `response of J_a to F_b in ρ` now resolves arbitrary declared operators and tensors, and dispersions and selection rules can also be derived end-to-end from a real-space lattice Hamiltonian via `fourier of H_r`. Point groups cover all 32 crystallographic groups, the hexagonal and trigonal ones in the hexagonal lattice basis (see [Representation Theory](./representation-theory)). Sections 3–7 below describe designs that the compiler does not yet accept.
+Replacing `[C₂⊥ ‖ C₄z]` by `[E ‖ C₄z]` turns the group into that of a ferromagnet: `Mᶻ = 0` is then rejected and the $d$-wave spin conductivity is forbidden. `response of J_a to F_b in ρ` accepts any declared operator or tensor besides the built-in quantities (magnetization, electric polarization, orbital moment, charge and spin conductivity), and `fourier of H_r` derives dispersions and selection rules from a real-space lattice Hamiltonian. All 32 crystallographic point groups are covered, the hexagonal and trigonal ones in the hexagonal lattice basis ([Representation Theory](./representation-theory)). Sections 3–7 below describe designs that the compiler does not accept.
 
 ## 3. Rashba–Dresselhaus SOC & the Persistent Spin Helix <Badge type="warning" text="Draft" />
 
@@ -271,17 +271,9 @@ pub unsafe extern "C" fn llgs_rhs_kernel(
 }
 ```
 
-Running `weylc` performs static symmetry/type checking, ED referee validation, and—on the Draft LLVM AOT path—MLIR compilation. The `check` half works today; the `build` invocation below is the **planned** interface (as noted in [Cranelift JIT, LLVM AOT & FFI](./llvm-cranelift), there is no `weylc build` subcommand yet):
+`weylc` does not lower LLG dynamics: the kernel above is written by hand, and no `TirKernel` represents it. On a file it accepts, `weylc check` prints one line, and otherwise it prints diagnostics:
 
-```bash
+```console
 $ weylc check spintronics_psh_dmi.weyl
-  [ok] H_R, H_D       : Op[Even; 0; 𝒯-even ∧ 𝒫-odd; Herm; local] @ (Exact, ∅)
-  [ok] [H, Q_PSH] = 0 : verified by exact symbolic kernel at α_R = β_D
-  [ok] Moriya rule    : D_{ij} inferred as Zero under 𝒫_{O_{ij}} ∈ 𝒢
-  [ok] H_int (HP)     : bosonic expansion tagged Trunc(O(1/S²)) (Dickson basis: {S⁻²})
-  [ok] σˢ_xy          : allowed under 𝒯, uncertainty < 10⁻⁴ @ Epi{BZ-Grid(256×256)}
-
-$ weylc build spintronics_llgs.weyl --target mlir-llvm --verify-ed L=4x4   # planned CLI, not yet implemented
-  [ok] ED referee     : max |Δω_magnon| = 2.41e-5 (consistent with Trunc(O(1/S²)))
-  [ok] AOT kernel     : emitted target/llgs_rhs_kernel.so (AVX-512 vectorized)
+ok: `spintronics_psh_dmi.weyl` passed all static checks
 ```

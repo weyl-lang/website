@@ -22,7 +22,7 @@ Weyl 的表层语法遵循一条核心准则：**源码读起来应当像理论�
 | `check` | 在指定有限实例集合上触发确定性内核的精确检查 | `check all claims for G = S₃, K ∈ subgroups(S₃)` |
 | `require` | 声明截断阶数或认知不确定度的静态/运行时门控阈值 | `require uncertainty of x_c [at J = 1, κ₁ = 1/100] < 10⁻³ otherwise ...` |
 | `expand` | 声明正则微扰展开（pCUT / SW）的基态、阶数与扇区 | `expand H_eff ≔ pCUT of H around H₀ to O(x¹⁵)` |
-| `solve` | 从代数一致性方程反解未知算符系数（Phase 2，`weyl-num` 的模素数 Gröbner 基） | `solve for a such that a a = a, S[a] = a modulo G` |
+| `solve` | 从代数一致性方程反解未知算符系数（`weyl-num` 在 $\mathbb{Q}(\zeta_n)$ 上的精确 Gröbner 基） | `solve for a such that a a = a, S[a] = a modulo G` |
 | `estimate` | 对截断级数执行外推或定点切片估计（结果标记为 Epistemic） | `estimate (x_c, zν) from Δ [at J = 1, κ₁ = 1/100] by dlog-Padé in x` |
 | `compare` | 调度独立解析或数值裁判对展开结果进行隔离验证 | `compare H_eff with free fermions at κ₁ = κ₂ = 0` |
 | `theorem` | 声明带全称量词的数学命题，先反例预检再交 Lean 4 证明 | `theorem for all G, K : [A_v^K, T_l^K] = 0` |
@@ -106,7 +106,7 @@ claim  σˢ_xx − σˢ_yy : allowed
 
 把 `B₁g` 改成 `A₁g`、把节线改成 `k_x = 0`，或把 `M_z = 0` 改成 `M_z : allowed`，都会被 `E0520` 或 `E0530` 拒绝。把 `[C₂⊥ ‖ C₄z]` 换成 `[E ‖ C₄z]` 描述的是铁磁体，此时磁矩与 $d$ 波自旋电导两条声明的结论同时翻转。
 
-现已支持从动量空间哈密顿量——甚至直接从实空间格点跃迁哈密顿量经 `fourier of H_r` 态射变换到动量空间后——端到端自动推出能带色散 `one-particle dispersion of H`、验证 `H : Hermitian, invariant under 𝒢, conserves N and Sᶻ` 并检查全部选择定则（见 `examples/altermagnet_selection.weyl`）：
+编译器从动量空间哈密顿量，或经 `fourier of H_r` 从实空间跃迁哈密顿量，推出能带色散 `one-particle dispersion of H`、验证 `H : Hermitian, invariant under 𝒢, conserves N and Sᶻ` 并检查全部选择定则（见 `examples/altermagnet_selection.weyl`）：
 
 ```weyl
 units  ℏ = 1
@@ -210,7 +210,7 @@ theorem for all G, K :  [A_v^K, T_l^K] = 0             -- 第 3 级：先反例�
 在 $\lambda_{\mathrm{Weyl}}$ 中，类型只依赖指标（不依赖项），也没有 λ 抽象或一般依赖类型；类型中的支撑与分次均以相对代表元的偏移表示，不包含格点尺寸 $L$，因此类型检查结果在构造上与 $L$ 无关：
 
 ```rust
-// weyl-types 中的实际核心值类型（规格中的一般精化 {v:τ|φ} 与指标多态 Π α:κ.τ 尚未实现）
+// weyl-types 中的实际核心值类型（规格中的一般精化 {v:τ|φ} 与指标多态 Π α:κ.τ 未实现）
 enum Ty {
     Scalar(ScalarTy),                                    // Nat | Int | Real | Complex | Bool
     Series { base: ScalarTy, vars: VarSet, val: Valuation },
@@ -226,5 +226,5 @@ struct Typed { ty: Ty, err: Err }                        // τ @ (I, E, m)
 ```
 
 ::: tip 高层组合子的运行时可容许性复核
-`stack`、`couple`、`gauge`、`dual` 等高层构造展开为微观 HIR 项后，`check_admissible` 会将高层规则推导的 `ModelTy` 擦除为 `OpTy` 并与展开式比较（目前核对厄米类、费米子宇称、代数、严格指标与分次，暂未核对荷与支集）；若不一致则直接触发编译器内部错误 `E0001`。
+`stack`、`couple`、`gauge`、`dual` 等高层构造展开为微观 HIR 项后，`check_admissible` 会将高层规则推导的 `ModelTy` 擦除为 `OpTy` 并与展开式比较（核对厄米类、费米子宇称、代数、严格指标与分次，暂未核对荷与支集）；若不一致则直接触发编译器内部错误 `E0001`。
 :::
