@@ -39,7 +39,7 @@ $$\left\langle \operatorname{Tr}\!\left(W'(M) M^n\right) \right\rangle = \sum_{k
 define K ≔ moment_cone of H in sector S
 ```
 
-<Badge type="warning" text="设计稿" /> 由这一声明自动生成矩矩阵没有实现。SDP 以 JSON 形式的 `SdpProblem` 给出：具名 `variables`、`sense`（`minimize` 或 `maximize`）、仿射 `objective`，以及若干 `blocks`，每块有 `dimension` 和上三角 `entries`，元素值是系数为精确有理数的仿射表达式。`weylc sdp` 把它导出为数值内核，并可用内置内点法或 CSDP 求解（[SDP 求解](./interop-ecosystem#sdp-求解-weylc-sdp)）。解中的每个数都是浮点估计，带着问题本身的误差标签；把其中的值引入程序时，要以外部来源（如 `Epi{sdpb}`）声明。
+<Badge type="warning" text="设计稿" /> 由这一声明自动生成矩矩阵没有实现。SDP 以 JSON 形式的 `SdpProblem` 给出：具名 `variables`、`sense`（`minimize` 或 `maximize`）、仿射 `objective`，以及若干 `blocks`，每块有 `dimension` 和上三角 `entries`，元素值是系数为精确有理数的仿射表达式。`weylc sdp` 把它导出为数值内核，并可用Clarabel或 CSDP 求解（[SDP 求解](./interop-ecosystem#sdp-求解-weylc-sdp)）。解中的每个数都是浮点估计，带着问题本身的误差标签；把其中的值引入程序时，要以外部来源（如 `Epi{sdpb}`）声明。
 
 ## IBP 约化
 

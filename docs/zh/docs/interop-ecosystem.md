@@ -93,20 +93,20 @@ rc = ccall((:weyl_kernel_apply, "libweyl_ffi"), Cint,
 | Feature | 库 | 用途 |
 | --- | --- | --- |
 | `eigen` | 经 `cxx` 的 Eigen `SelfAdjointEigenSolver` | 稠密本征值，与 Rust 的 Jacobi 参考实现互相校验 |
-| `lapack` | 经 Fortran ABI 的 LAPACK `dsyev` | 同上 |
+| `lapack` | 通过 `lax::Lapack::eigh` 调用 LAPACK | 同上 |
 | `arpack` | ARPACK `dsaupd`/`dseupd` | 以反向通信求大型 matvec 内核的最低本征对；ARPACK 把状态存在 `SAVE` 变量里，因此全进程只用一把锁 |
 | `itensor` | 经 `cxx` 的 ITensor v3 | Pauli 哈密顿量的 DMRG 基态，返回能量、方差 $\langle H^2\rangle - \langle H\rangle^2$ 和最大键维；各次运行串行并重新播种，种子决定结果 |
-| `hdf5` | HDF5 ≥ 1.10 C API | `Kernels::write_hdf5`：每个内核一个组，属性记录种类、描述和误差等级，数值写成数据集，完整 TIR JSON 写入 `tir_json`（精确值只保存在这里）；空 dataspace 读作错误 |
+| `hdf5` | `hdf5-metno` | `Kernels::write_hdf5`：每个内核一个组，变长 UTF-8 属性记录种类、描述和误差等级，数值写成数据集，完整 TIR JSON 写入 `tir_json`（精确值只保存在这里）；空 dataspace 读作错误 |
 
 不启用任何 feature 时，`Kernels::tenpy_script` 和 `Kernels::itensor_script` 也能把全基 matvec 内核转成可运行的 TeNPy 或 ITensors.jl DMRG 脚本，其中的 Pauli 串经过精确合并，脚本输出 `{"energy": …}`。在测试用的四格点横场 Ising 内核上，Jacobi、Eigen 和 LAPACK 三者一致到 $10^{-10}$。
 
-各 feature 的依赖：Eigen 头文件（`WEYL_EIGEN_INCLUDE`）、liblapack（`WEYL_LAPACK_LIB_DIR`）、libarpack（`WEYL_ARPACK_LIB_DIR`）、libhdf5（`WEYL_HDF5_LIB_DIR`）、已构建的 ITensor 目录（`WEYL_ITENSOR_DIR`），以及 Python 开发文件。
+默认构建链接 BLAS 和 LAPACK。安装在非标准路径时可设置 `WEYL_LAPACK_LIB_DIR`。`hdf5` 功能通过 `hdf5-metno` 查找 HDF5 开发库。其他可选功能分别需要 Eigen 头文件（`WEYL_EIGEN_INCLUDE`）、ARPACK（`WEYL_ARPACK_LIB_DIR`）、已构建的 ITensor 目录（`WEYL_ITENSOR_DIR`）或 Python 开发文件。
 
 ## SDP 求解（`weylc sdp`）
 
 `weylc sdp problem.json -o blocks.json` 把仿射 SDP（具名变量、目标方向、每块的精确有理上三角元素）导出为一个内核，依次包含目标值和按行主序排列的 PSD 块。加 `--solve solution.json` 则同时求解：
 
-- 内置求解器是稠密原始-对偶内点法（不可行起点、HKM 方向、Mehrotra 预测-校正）；
+- 默认由 Clarabel 求解。Weyl 根据返回的解重新计算可行性残差和相对间隙。
 - `--csdp csdp` 改为写出 SDPA 稀疏文件并调用 CSDP。
 
 解中记录目标值、对偶界、相对间隙、原始与对偶不可行度、变量，以及每块的松弛矩阵、其谱和对偶矩阵。状态为 `optimal`、`inaccurate`、`primal_infeasible`（此时对偶矩阵是 Farkas 证书）、`unbounded`（此时变量给出改进射线）、`iteration_limit` 或 `stalled`；只有 `optimal` 时退出码为 0。若没有任何变量出现在块中，各块为常数，问题被精确判定：每块都半正定则最优，否则原始不可行，并给出秩一的 Farkas 证书。Python 中 `Kernels.solve_sdp(index)` 返回同样的记录。这些数值带来源的误差标签，永远不会成为精确值。

@@ -55,8 +55,8 @@ const steps = [
   {
     title: { zh: '构建并安装 weylc', en: 'Build and install weylc' },
     desc: {
-      zh: '把 weylc 安装到 ~/.cargo/bin。JIT 后端基于 Cranelift，不需要单独安装 LLVM。',
-      en: 'Installs weylc into ~/.cargo/bin. The JIT backend uses Cranelift, so no separate LLVM install is needed.',
+      zh: '源码构建需要 BLAS 和 LAPACK。Debian 或 Ubuntu 用户请先安装 libblas-dev 和 liblapack-dev。macOS 默认使用 Accelerate。以下命令将 weylc 安装到 ~/.cargo/bin。',
+      en: 'Source builds require BLAS and LAPACK. On Debian or Ubuntu, install libblas-dev and liblapack-dev first. macOS uses Accelerate by default. This command installs weylc into ~/.cargo/bin.',
     },
     code: 'cargo install --path crates/weylc --locked',
   },

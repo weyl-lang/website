@@ -52,7 +52,7 @@ $ weylc explain examples/toric_boundary.weyl
 
 # 3. 完整流水线：pCUT 展开、自由费米子与 ED 裁判、dlog-Padé 外推
 $ weylc run examples/toric_boundary.weyl
-$ weylc run examples/toric_boundary.weyl --order 8 --wall-minutes 30   # 限定阶数或墙钟时间
+$ weylc run examples/toric_boundary.weyl --order 8 --wall-minutes 30   # 展开最高 8 阶，各阶段共享 30 分钟预算
 
 # 4. 列出全称定理，并用 Lean 4 后端核验其中一条
 $ weylc theorem

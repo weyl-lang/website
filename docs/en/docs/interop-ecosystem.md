@@ -93,20 +93,20 @@ rc = ccall((:weyl_kernel_apply, "libweyl_ffi"), Cint,
 | Feature | Library | Use |
 | --- | --- | --- |
 | `eigen` | Eigen `SelfAdjointEigenSolver` via `cxx` | Dense eigenvalues, cross-checked against the Rust Jacobi reference |
-| `lapack` | LAPACK `dsyev` via the Fortran ABI | Same |
+| `lapack` | LAPACK via `lax::Lapack::eigh` | Same |
 | `arpack` | ARPACK `dsaupd`/`dseupd` | Lowest eigenpairs of a large matvec kernel by reverse communication; one process-wide lock, since ARPACK keeps state in `SAVE` variables |
 | `itensor` | ITensor v3 via `cxx` | DMRG ground state of a Pauli Hamiltonian, returning energy, variance $\langle H^2\rangle - \langle H\rangle^2$ and largest bond dimension; runs are serialized and reseeded, so a seed fixes the result |
-| `hdf5` | HDF5 ≥ 1.10 C API | `Kernels::write_hdf5`: one group per kernel with its kind, description and error grade, its numbers as datasets, and its full TIR JSON as `tir_json`, the only place exact values are kept; a null dataspace reads as an error |
+| `hdf5` | `hdf5-metno` | `Kernels::write_hdf5`: one group per kernel with its kind, description and error grade as variable-length UTF-8 attributes, its numbers as datasets, and its full TIR JSON as `tir_json`, the only place exact values are kept; a null dataspace reads as an error |
 
 Without any feature, `Kernels::tenpy_script` and `Kernels::itensor_script` turn a full-basis matvec kernel into a runnable TeNPy or ITensors.jl DMRG script whose Pauli strings are merged exactly; the script prints `{"energy": …}`. On the four-site transverse-field Ising kernel of the tests, the Jacobi, Eigen and LAPACK solvers agree to $10^{-10}$.
 
-Feature requirements: Eigen headers (`WEYL_EIGEN_INCLUDE`), liblapack (`WEYL_LAPACK_LIB_DIR`), libarpack (`WEYL_ARPACK_LIB_DIR`), libhdf5 (`WEYL_HDF5_LIB_DIR`), a built ITensor tree (`WEYL_ITENSOR_DIR`), and the Python development files.
+The default build links BLAS and LAPACK. Set `WEYL_LAPACK_LIB_DIR` for nonstandard library locations. The `hdf5` feature uses `hdf5-metno` to discover the HDF5 development libraries. Other features require Eigen headers (`WEYL_EIGEN_INCLUDE`), ARPACK (`WEYL_ARPACK_LIB_DIR`), a built ITensor tree (`WEYL_ITENSOR_DIR`) or Python development files.
 
 ## SDP Solving (`weylc sdp`)
 
 `weylc sdp problem.json -o blocks.json` exports an affine SDP (named variables, objective sense, exact rational upper-triangle entries per block) as one kernel holding the objective followed by row-major PSD blocks. `--solve solution.json` also solves it:
 
-- the built-in solver is a dense primal–dual interior-point method (infeasible start, HKM direction, Mehrotra predictor–corrector);
+- Clarabel solves the SDP by default. Weyl recomputes the feasibility residuals and relative gap from the returned solution.
 - `--csdp csdp` instead writes an SDPA sparse file and runs CSDP.
 
 The solution records objective, dual bound, relative gap, primal and dual infeasibility, the variables, and each block's slack, slack spectrum and dual matrix. Its status is `optimal`, `inaccurate`, `primal_infeasible` (the dual matrices are then a Farkas certificate), `unbounded` (the variables are then an improving ray), `iteration_limit` or `stalled`; the exit status is 0 only for `optimal`. When no variable enters any block, the blocks are constant and the problem is decided exactly: optimal if every block is PSD, otherwise primal infeasible with a rank-one Farkas certificate. In Python, `Kernels.solve_sdp(index)` returns the same record. The numbers carry the source's error tag and never become exact.

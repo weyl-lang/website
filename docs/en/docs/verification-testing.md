@@ -72,7 +72,7 @@ In `weyl-num`, property suites validate 63-bit prime-field ($\mathbb{F}_p$) axio
 
 Weyl requires outputs to be independent of execution path and concurrency level, and differential testing enforces this requirement across three boundaries. At Layer 3, `weyl-cas` maintains a simple hash-table reference `normalize_naive`; for any generated multiset of terms, the differential driver compares `normalize_naive` against pure in-memory radix sort-merge, a tiny `MemBudget` forcing multi-way NVMe disk spills, and $1/4/64$-thread parallel runs, asserting byte-for-byte identical output streams across all four.
 
-At Layer 4, the 2D Toric Code Stage A benchmark serves as an exact analytical oracle: its free-fermion solution gives dispersion $\omega(k) = 2\sqrt{1 + x^2 - 2x\cos k}$ and ground-state energy $e_0 = -\frac{1}{2\pi}\int_0^{2\pi}\sqrt{1 + x^2 - 2x\cos k}\,dk$, against which all pCUT rational series coefficients $t_\delta$ and $e_0$ up to order 14 are compared term-by-term with **zero tolerance**. For non-integrable Stage B perturbations at Layer 5, `weyl-oracle` constructs an independent `double-double` (~106-bit significand) Lanczos MatVec directly from the raw HIR Hamiltonian without reusing pCUT stabilizer maps; along fixed rays $(x, \kappa_1, \kappa_2) = t(\alpha, \beta_1, \beta_2)$, it checks that the log-log residual slope matches the first omitted order $r < L$ within a tolerance of $0.3$, returning `Inconclusive` whenever numerical noise or finite-size wrapping interferes.
+At Layer 4, the 2D Toric Code Stage A benchmark serves as an exact analytical oracle: its free-fermion solution gives dispersion $\omega(k) = 2\sqrt{1 + x^2 - 2x\cos k}$ and ground-state energy $e_0 = -\frac{1}{2\pi}\int_0^{2\pi}\sqrt{1 + x^2 - 2x\cos k}\,dk$, against which all pCUT rational series coefficients $t_\delta$ and $e_0$ up to order 14 are compared term-by-term with **zero tolerance**. For non-integrable Stage B perturbations at Layer 5, `weyl-oracle` constructs an independent `double-double` (~106-bit significand) Lanczos MatVec directly from the raw HIR Hamiltonian without reusing pCUT stabilizer maps; along fixed rays $(x, \kappa_1, \kappa_2) = t(\alpha, \beta_1, \beta_2)$, it applies the [ED residual protocol](./exact-diagonalization) with target slope $n+1$. Insufficient signal or finite-size wrapping yields `Inconclusive`.
 
 Below is the L3 differential driver comparing naive, pure-RAM, spilled, and multi-threaded runs, followed by L5 oracle telemetry:
 
@@ -111,7 +111,7 @@ When an L5 oracle detects a mismatch, it emits structured telemetry with determi
     "expected_slope": 13.0,
     "precision": "double-double",
     "size_L": 16,
-    "first_bad_order": 8
+    "first_bad_order": 9
   },
   "hints": ["terms at order 8 involve clusters of length 9 for the first time"]
 }

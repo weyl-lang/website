@@ -54,7 +54,7 @@ $ weylc explain examples/toric_boundary.weyl
 
 # 3. Full pipeline: pCUT expansion, free-fermion and ED oracles, dlog-Padé extrapolation
 $ weylc run examples/toric_boundary.weyl
-$ weylc run examples/toric_boundary.weyl --order 8 --wall-minutes 30   # cap order or wall time
+$ weylc run examples/toric_boundary.weyl --order 8 --wall-minutes 30   # expand through at most order 8, with a shared 30-minute budget
 
 # 4. List the universal theorems and check one with the Lean 4 backend
 $ weylc theorem

@@ -72,7 +72,7 @@ $$[a, [b, c]] + [b, [c, a]] + [c, [a, b]] = 0$$
 
 Weyl 要求输出与实现路径和并发度无关，因此差分测试在 L3 至 L5 三个层面上独立交叉验证。在项流内核层面（L3），`weyl-cas` 维护一个朴素哈希表参考实现 `normalize_naive`，差分驱动对同一随机项流分别运行 `normalize_naive`、大内存纯 RAM 归并、极小 `MemBudget` 触发的多路 NVMe 溢写，以及 $1 / 4 / 64$ 线程并行归并，断言各路输出字节流完全一致。在解析金标准层面（L4），针对二维环面码 Stage A（边界横向场），自由费米子精确解给出单粒子色散 $\omega(k) = 2\sqrt{1 + x^2 - 2x\cos k}$ 与基态能 $e_0 = -\frac{1}{2\pi}\int_0^{2\pi}\sqrt{1 + x^2 - 2x\cos k}\,dk$，pCUT 展开至 14 阶的所有有理系数 $t_\delta$ 与 $e_0$ 均与解析展开逐项精确比对，**容差为零**。
 
-对于不可解析求解的 Stage B 多参数微扰，L5 启用双双精度 ED 数值裁判：独立于 pCUT 稳定子映射的 `weyl-oracle` 直接从 HIR 原始微观哈密顿量构造 `double-double`（约 106 位有效尾数）Lanczos 矩阵向量乘，沿射线 $(x, \kappa_1, \kappa_2) = t(\alpha, \beta_1, \beta_2)$ 检验截断残差对 $t$ 的对数斜率是否匹配首个遗漏阶 $r < L$（容差 $0.3$）；若无法确认则标记为 `Inconclusive`，绝不误判通过。
+对于不可解析求解的 Stage B 多参数微扰，L5 启用双双精度 ED 数值裁判：独立于 pCUT 稳定子映射的 `weyl-oracle` 直接从 HIR 原始微观哈密顿量构造 `double-double`（约 106 位有效尾数）Lanczos 矩阵向量乘，沿射线 $(x, \kappa_1, \kappa_2) = t(\alpha, \beta_1, \beta_2)$ 按 [ED 残差协议](./exact-diagonalization) 检验余项，目标斜率为 $n+1$。信号不足或绕圈阶过低时返回 `Inconclusive`。
 
 以下是 L3 项流差分驱动与 L5 裁判诊断遥测的典型结构：
 
@@ -111,7 +111,7 @@ fn differential_sort_merge_vs_naive_spill_and_threads() {
     "expected_slope": 13.0,
     "precision": "double-double",
     "size_L": 16,
-    "first_bad_order": 8
+    "first_bad_order": 9
   },
   "hints": ["terms at order 8 involve clusters of length 9 for the first time"]
 }

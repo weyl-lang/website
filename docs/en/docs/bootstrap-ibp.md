@@ -39,7 +39,7 @@ The surface language has the carrier for this set of states: `moment_cone of H i
 define K ≔ moment_cone of H in sector S
 ```
 
-<Badge type="warning" text="Draft" /> Generating the moment matrix from such a declaration is not implemented. The SDP is written as an `SdpProblem` in JSON: named `variables`, a `sense` (`minimize` or `maximize`), an affine `objective`, and `blocks`, each a `dimension` and the upper-triangle `entries` whose values are affine expressions with exact rational coefficients. `weylc sdp` exports it as a numerical kernel and optionally solves it, with the built-in interior-point method or CSDP ([SDP solving](./interop-ecosystem#sdp-solving-weylc-sdp)). Every number in the solution is a floating-point estimate that carries the problem's error tag; a value taken from it into a program is declared with an external source such as `Epi{sdpb}`.
+<Badge type="warning" text="Draft" /> Generating the moment matrix from such a declaration is not implemented. The SDP is written as an `SdpProblem` in JSON: named `variables`, a `sense` (`minimize` or `maximize`), an affine `objective`, and `blocks`, each a `dimension` and the upper-triangle `entries` whose values are affine expressions with exact rational coefficients. `weylc sdp` exports it as a numerical kernel and optionally solves it, with Clarabel or CSDP ([SDP solving](./interop-ecosystem#sdp-solving-weylc-sdp)). Every number in the solution is a floating-point estimate that carries the problem's error tag; a value taken from it into a program is declared with an external source such as `Epi{sdpb}`.
 
 ## IBP Reduction
 

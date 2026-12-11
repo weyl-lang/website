@@ -235,7 +235,7 @@ compare H_eff through total order 10 with exact diagonalization on L = 12, W = 2
         using double-double arithmetic, residual protocol of section 6.7
 ```
 
-In Stage A, the free-fermion oracle compares every rational coefficient of $e_0$ and $t_\delta$ through order 14 against $\omega(k) = 2\sqrt{1 + x^2 - 2x\cos k}$ with **zero tolerance**. In Stage B, the ED oracle evaluates the series along a fixed ray $(x, \kappa_1, \kappa_2) = t(\alpha, \beta_1, \beta_2)$ for $t \in [0.01, 0.15]$ in double-double precision (~106-bit significand) on a stabilizer-reduced $L = 12, W = 2$ cylinder. It fits the log–log residual slope $|E_{\mathrm{ED}}(t) - E_{\mathrm{pCUT}}^{(n)}(t)| \propto t^r$ against the first omitted non-zero order $r < L$ (within tolerance $0.3$) and reports `first_bad_order` on mismatch—while never allowing floating-point ED eigenvalues to upgrade a `Trunc` or `Epi` value to `Exact`.
+In Stage A, the free-fermion oracle compares every rational coefficient of $e_0$ and $t_\delta$ through order 14 against $\omega(k) = 2\sqrt{1 + x^2 - 2x\cos k}$ with **zero tolerance**. In Stage B, the ED oracle evaluates the series along a fixed ray $(x, \kappa_1, \kappa_2) = t(\alpha, \beta_1, \beta_2)$ for $t \in [0.01, 0.15]$ in double-double precision (~106-bit significand) on a stabilizer-reduced $L = 12, W = 2$ cylinder. The [residual protocol](./exact-diagonalization) tests for decay of order $n+1$ or faster. It reports `first_bad_order` when it can isolate the discrepant order. The series retains its error grade.
 
 When an oracle check fails (for instance, during mutation testing or if a cluster embedding is omitted), `weyl-oracle` emits structured telemetry for deterministic replay (`weylc replay`):
 
@@ -253,7 +253,7 @@ When an oracle check fails (for instance, during mutation testing or if a cluste
     "expected_slope": 13.0,
     "precision": "double-double",
     "size_L": 16,
-    "first_bad_order": 8
+    "first_bad_order": 9
   },
   "hints": ["terms at order 8 involve clusters of length 9 for the first time"]
 }

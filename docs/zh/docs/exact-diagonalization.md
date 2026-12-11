@@ -111,7 +111,7 @@ $$\delta E_m = \max\!\left(64 \, \epsilon_R \, S_m,\; \begin{cases} \min\!\left(
 | $(12, 2)$ | 72 | $3.7 \times 10^{10}$ TiB | 24 | $\sim 3.5 \times 10^5$ | $\sim 224\text{ MiB}$ |
 | $(16, 2)$ | 96 | 不可表示 | 32 | $\sim 6.7 \times 10^7$ | $\sim 43\text{ GiB}$ |
 
-当目标验证阶次 $n$ 逼近或达到周长 $L$ 时（例如 $n = 12$ 且因对称性使首个非零遗漏阶 $r = 14$），$L = 12$ 的柱面必然引入绕圈连通团簇。此时协议要求将柱面扩大至 $L = 16$（满足 $r < L$），或通过独立有限尺寸展开精确扣除绕圈贡献，否则直接返回 `Inconclusive`。
+例如，水平跨度为 1、验证到 $n=12$ 阶时，周长为 12 的环在待验阶次内已可能出现绕圈贡献。将周长增大到 16 后，首个未检验阶次 13 就低于绕圈阶。
 
 ## 射线扫描与对数残差斜率协议
 
@@ -123,15 +123,15 @@ $$(x, \kappa_1, \kappa_2) = t \cdot (\alpha, \beta_1, \beta_2), \qquad t \in [0.
 
 $$R(t) = \left| O_{\text{ED}}(L; t) - S_n(t) \right| = C_r \, t^r + \mathcal{O}(t^{r+1}), \qquad \frac{\mathrm{d}\ln R(t)}{\mathrm{d}\ln t} \xrightarrow{t \to 0^+} r$$
 
-其中 $r > n$ 是首个未包含且沿该射线非零的阶次。
+其中 $r > n$ 是首个未包含且沿该射线非零的阶次。协议以 $p=n+1$ 为目标斜率。若第 $p$ 阶系数为零，$r$ 可以更高。
 
 协议按以下顺序逐道检查后才给出判定。
 
-1. **绕圈阶。**绕环一周的连通团簇在绕圈阶 $\lceil L / s_{\max} \rceil$ 进入，其中 $s_{\max}$ 是 $V$ 模板与 $H_0$ 模板各自最大水平跨度之和（至少为 $1$）。只有 $r$ 低于绕圈阶时对比才有决定性。注意 $n < L$ 本身不足以保证这一点，对称性可能迫使 $r = n + 2$。否则判为 `Inconclusive`：需增大 $L$，或用独立的有限尺寸展开精确扣除绕圈贡献。
+1. **绕圈阶。**绕环一周的连通团簇在绕圈阶 $\lceil L / s_{\max} \rceil$ 进入，其中 $s_{\max}$ 是 $V$ 模板与 $H_0$ 模板各自最大水平跨度之和（至少为 $1$）。若 $p$ 达到或超过绕圈阶，返回 `Inconclusive`，此时可增大 $L$。
 2. **信噪比。**只使用满足 $|R(t)| > 10\,\delta O_{\text{num}}(t)$ 的采样点，且至少需要三个。
-3. **斜率窗口。**在最小的若干 $t$ 中，取残差保持同号、拟合斜率与 $r$ 相差不超过 $0.3$ 的最大窗口，判为 `Pass`。三点斜率大于 $r$ 且同号也判通过，对应 $C_r$ 在该射线上恰好为零。
-4. **相邻阶竞争。**下一阶在窗口内与第 $r$ 阶竞争时，斜率没有意义，残差通常会变号（如 $\omega(\pi)$）。此时预言机检查 $g(t) = R(t)/t^r$：用最小四个 $t$ 中每相邻两点线性外推到 $t = 0$，所得值须有限且彼此相差不超过 $30\%$。若某个已知阶有误（$m < r$），这些值会按 $t^{m-r}$ 增长。该检验要求四个严格递增的点且 $t_3 \ge 1.5\,t_0$，增长才显现得出来。
-5. **判失败须是干净的幂律。**残差变号，或窗口前后两半的局部斜率相差超过 $0.5$，判为 `Inconclusive`。斜率 $s \ge n + \tfrac12$ 仍判通过：已知到 $n$ 阶的级数只要余项为 $O(t^{n+1})$ 就成立，即使宇称推断 $r = n + 2$。其余情况判 `Fail`。只有当 $s$ 落在某个整数 $k \le n$ 的 $0.3$ 邻域内时，才报告 `first_bad_order = Some(k)`。
+3. **斜率窗口。**最小的三个有效采样点须残差同号，且两个相邻区间的双对数斜率之差不超过 $0.5$。从最小采样点起，取残差同号且拟合斜率与 $p$ 相差不超过 $0.3$ 的最长窗口，判为通过。稳定的三点斜率高于 $p$ 也通过。
+4. **相邻阶竞争。**若三点斜率低于 $p$ 或前四点残差变号，可用满足 $t_{i+2} \ge 1.5 t_i$（$i=0,1$）的前四点进行外推。将带符号残差除以 $t^p$，再用每对相邻点线性外推至零。三个截距均有限、最大绝对值为正且极差不超过最大绝对值的 30% 时，判为通过。
+5. **失败判定。**若以上检验均未通过，且前三点残差同号、斜率稳定并且不高于 $p-0.5$，则返回 `Fail`。仅当斜率与 $0$ 到 $n$ 之间某个整数相差不超过 $0.3$ 时，才报告 `first_bad_order`。其余未决情形返回 `Inconclusive`。
 
 `t_values` 必须为正且严格递增，否则判 `Inconclusive`。射线方向按变量名与级数对齐，缺少、重复或多余的变量都会被拒绝。稳定子约化在射线上的一个一般点构建：任一采样 $t$ 下非零的项在该点都非零，因此恰好在 $t = 1$ 处为零的项不会被从约化哈密顿量中删掉。判 `Fail` 时，诊断附带 `ray_residual` 反例：拟合窗口、拟合与期望斜率，以及残差最大的采样点（见 [LLM Pass](./llm-pass)）。
 
@@ -142,11 +142,13 @@ pub struct RayOutcome {
     pub observable: String,
     pub ray: Vec<String>,               // 射线方向有理向量 (α, β₁, β₂)
     pub known_order: u32,               // 待验级数的已知最高总次数 n
-    pub expected_slope: f64,            // 预期首个非零遗漏阶 r
+    pub expected_slope: f64,
     pub fitted_slope: Option<f64>,      // 有效窗口内的对数回归斜率
     pub window: Option<(f64, f64)>,     // 实际纳入拟合的 [t_min, t_max] 区间
     pub residuals: Vec<(f64, f64, f64)>,// 每个 t 点对应的 (t, exact - series, num_err)
+    pub status: RayStatus,
     pub first_bad_order: Option<u32>,   // 仅在可明确区分时定位首个出错阶次
+    pub note: String,
 }
 ```
 
@@ -158,29 +160,19 @@ $$\omega(k) = 2\sqrt{1 + x^2 - 2x\cos k}, \qquad e_0 = -\frac{1}{2\pi}\int_0^{2\
 
 ## 在 `.weyl` 程序与 CLI 中使用 ED 裁判
 
-在表层语言中，`compare` 语句声明 ED 裁判的柱面尺寸、精度、扫描射线与被检观测量，裁判的判定决定后续结果能否发布：
+`examples/toric_boundary.weyl` 在周长为 12 的柱面上比对到总阶数 10，目标斜率为 11。
 
 ```weyl
-compare gap_series against ed(
-    geometry  = cylinder(L = 12, W = 2),
-    precision = double_double,
-    rays      = [(1, 0, 0), (1, 1/2, 0), (1, 1/3, 1/4)],
-    sectors   = { vacuum: (k = 0, W_e_top = +1), exc: (k = pi, W_e_top = -1) },
-    slope_tol = 0.3,
-)
+compare H_eff through total order 10 with exact diagonalization on L = 12, W = 2
+        by vacuum sector (k = 0, W_e^top = +1)
+        and one-particle sector (k, W_e^top = −1)
+        using double-double arithmetic, residual protocol of section 6.7
 ```
 
-执行 `weylc run` 会运行完整流水线（包括对每个 `compare` 断言的 ED 裁判判定），并输出结构化残差诊断；需要导出独立外部求解器对照时可另行调用 `weylc export-ed`：
+加上 `--json` 运行示例，可查看流水线判定和诊断信息。
 
 ```bash
-$ weylc run examples/toric_boundary.weyl
-[oracle.ed] L=12 W=2 | n_eff=24 | sectors: vac(k=0, W=+1, dim=352), exc(k=pi, W=-1, dim=348)
-[oracle.ed] ray=(1, 1/2, 0) | precision=double-double (eps=4.93e-32)
-  t=0.01000  |exact - series|=1.428e-26  err_bound=3.11e-30  snr=4.59e+03  [used]
-  t=0.01563  |exact - series|=4.912e-24  err_bound=3.14e-30  snr=1.56e+06  [used]
-  t=0.02500  |exact - series|=2.194e-21  err_bound=3.19e-30  snr=6.88e+08  [used]
-  t=0.04000  |exact - series|=1.012e-18  err_bound=3.25e-30  snr=3.11e+11  [used]
-[oracle.ed] fitted_slope = 13.04 (expected = 13.0, tol = 0.3) -> PASS
+weylc run examples/toric_boundary.weyl --json
 ```
 
 ### 外部 ED 独立交叉复核（`weylc export-ed` 与 QuSpin `user_basis`）

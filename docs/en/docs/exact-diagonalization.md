@@ -111,7 +111,7 @@ On a rough–smooth cylinder ($W=2$), independent stabilizer reduction combined 
 | $(12, 2)$ | 72 | $3.7 \times 10^{10}$ TiB | 24 | $\sim 3.5 \times 10^5$ | $\sim 224\text{ MiB}$ |
 | $(16, 2)$ | 96 | infeasible | 32 | $\sim 6.7 \times 10^7$ | $\sim 43\text{ GiB}$ |
 
-When the target order $n$ approaches $L$ (for instance, $n = 12$ with symmetry forcing the first omitted nonzero order to $r = 14$), an $L = 12$ cylinder inevitably mixes in winding linked clusters. The protocol therefore requires enlarging to $L = 16$ ($r < L$) or subtracting exact winding terms from an independent finite-size expansion; otherwise it returns `Inconclusive`.
+For example, with unit horizontal span and $n=12$, a ring of length $12$ admits winding contributions within the orders under test. Increasing the circumference to $16$ puts the first unchecked order $13$ below the wrap order.
 
 ## Ray Sweep & Log-Log Residual Slope Protocol
 
@@ -123,15 +123,15 @@ using seven default ascending samples $t \in \{ \tfrac{1}{100}, \tfrac{1}{64}, \
 
 $$R(t) = \left| O_{\text{ED}}(L; t) - S_n(t) \right| = C_r \, t^r + \mathcal{O}(t^{r+1}), \qquad \frac{\mathrm{d}\ln R(t)}{\mathrm{d}\ln t} \xrightarrow{t \to 0^+} r$$
 
-where $r > n$ is the first omitted order that does not vanish along the ray.
+where $r > n$ is the first omitted order that does not vanish along the ray. The protocol uses $p=n+1$ as the target slope. A vanishing coefficient at order $p$ can make $r$ larger.
 
 The protocol applies these gates in order before issuing a verdict.
 
-1. **Wrap order.** Linked clusters that wrap the ring enter at the wrap order $\lceil L / s_{\max} \rceil$, where $s_{\max}$ is the widest horizontal span of a $V$ template plus that of an $H_0$ template (at least $1$). A comparison is conclusive only if $r$ is below it. Note that $n < L$ alone does not guarantee this, since symmetry can force $r = n + 2$. Otherwise the verdict is `Inconclusive`: increase $L$, or subtract the exact winding contributions from an independent finite-size expansion.
+1. **Wrap order.** Linked clusters that wrap the ring enter at the wrap order $\lceil L / s_{\max} \rceil$, where $s_{\max}$ is the widest horizontal span of a $V$ template plus that of an $H_0$ template (at least $1$). If $p$ reaches or exceeds this order, the verdict is `Inconclusive`. Increase $L$ to separate the two orders.
 2. **Signal-to-noise.** Only samples with $|R(t)| > 10\,\delta O_{\text{num}}(t)$ are used, and at least three are required.
-3. **Slope windows.** The largest window of the smallest $t$ in which the residual keeps one sign and the fitted slope lies within $0.3$ of $r$ gives `Pass`. A three-point slope above $r$ with one sign also passes, because $C_r$ happens to vanish on that ray.
-4. **Competing orders.** When the next order competes inside the window, the slope means nothing; typically the residual changes sign, as for $\omega(\pi)$. The oracle then checks that $g(t) = R(t)/t^r$, extrapolated linearly to $t = 0$ from each pair of the four smallest $t$, gives finite values agreeing within $30\%$. A wrong order $m < r$ would make them grow like $t^{m-r}$. This test needs four strictly increasing points with $t_3 \ge 1.5\,t_0$, so the growth can show.
-5. **Failure needs a clean power law.** If the residual has mixed signs, or its local slopes on the two halves of the window differ by more than $0.5$, the verdict is `Inconclusive`. A slope $s \ge n + \tfrac12$ still passes, because a series known through order $n$ is valid whenever its remainder is $O(t^{n+1})$, even if parity predicted $r = n + 2$. Otherwise the verdict is `Fail`. `first_bad_order = Some(k)` is reported only when $s$ lies within $0.3$ of an integer $k \le n$.
+3. **Slope windows.** The three smallest usable samples must have signed residuals of one sign and adjacent log–log slopes differing by at most $0.5$. The longest same-sign prefix with fitted slope within $0.3$ of $p$ passes. A stable three-point slope above $p$ also passes.
+4. **Competing orders.** If the three-point slope is below $p$ or the first four residuals change sign, the oracle can use four points with $t_{i+2} \ge 1.5 t_i$ for $i=0,1$. Each adjacent pair gives a linear extrapolation of the signed residual divided by $t^p$ to zero. The check passes if all three intercepts are finite and their range is at most 30% of their largest absolute value, which must be positive.
+5. **Failure.** If neither check passes, a stable same-sign three-point slope at or below $p-0.5$ gives `Fail`. The oracle reports `first_bad_order` only for slopes within $0.3$ of an integer from $0$ through $n$. Other unresolved cases give `Inconclusive`.
 
 `t_values` must be positive and strictly increasing, or the claim is `Inconclusive`. The ray direction is matched to the series by variable name, and a missing, duplicate or extra variable is rejected. The stabilizer reduction is built at a generic point of the ray where every term that is active at any sampled $t$ is nonzero, so a term that happens to vanish at $t = 1$ is never dropped from the reduced Hamiltonian. On `Fail`, the diagnostic carries a `ray_residual` counterexample: fit window, fitted and expected slope, and the worst sample point (see [LLM Pass](./llm-pass)).
 
@@ -142,11 +142,13 @@ pub struct RayOutcome {
     pub observable: String,
     pub ray: Vec<String>,               // Rational ray direction (α, β₁, β₂)
     pub known_order: u32,               // Highest total degree n of the series
-    pub expected_slope: f64,            // Expected first omitted nonzero order r
+    pub expected_slope: f64,
     pub fitted_slope: Option<f64>,      // Log-log regression slope over valid window
     pub window: Option<(f64, f64)>,     // Active [t_min, t_max] regression window
     pub residuals: Vec<(f64, f64, f64)>,// Per-point (t, exact - series, num_err)
+    pub status: RayStatus,
     pub first_bad_order: Option<u32>,   // Set only when cleanly discriminable
+    pub note: String,
 }
 ```
 
@@ -158,29 +160,19 @@ It compares every hopping amplitude $t_\delta$ and $e_0$ term-by-term over $\mat
 
 ## Invoking ED Checks in `.weyl` and `weylc`
 
-In surface Weyl code, `compare` binds the cylinder geometry, precision, rays, and cross-sector observables; the verdict decides whether downstream results may be published:
+In `examples/toric_boundary.weyl`, the ED comparison requests total order 10 on a cylinder of circumference 12. The target slope is 11.
 
 ```weyl
-compare gap_series against ed(
-    geometry  = cylinder(L = 12, W = 2),
-    precision = double_double,
-    rays      = [(1, 0, 0), (1, 1/2, 0), (1, 1/3, 1/4)],
-    sectors   = { vacuum: (k = 0, W_e_top = +1), exc: (k = pi, W_e_top = -1) },
-    slope_tol = 0.3,
-)
+compare H_eff through total order 10 with exact diagonalization on L = 12, W = 2
+        by vacuum sector (k = 0, W_e^top = +1)
+        and one-particle sector (k, W_e^top = −1)
+        using double-double arithmetic, residual protocol of section 6.7
 ```
 
-Running `weylc run` executes the full pipeline, including the ED oracle verdicts for every `compare` assertion, and produces a structured residual trace ready for human audit or MCP telemetry ingestion:
+Run the example with `--json` to inspect the pipeline verdicts and diagnostics.
 
 ```bash
-$ weylc run examples/toric_boundary.weyl
-[oracle.ed] L=12 W=2 | n_eff=24 | sectors: vac(k=0, W=+1, dim=352), exc(k=pi, W=-1, dim=348)
-[oracle.ed] ray=(1, 1/2, 0) | precision=double-double (eps=4.93e-32)
-  t=0.01000  |exact - series|=1.428e-26  err_bound=3.11e-30  snr=4.59e+03  [used]
-  t=0.01563  |exact - series|=4.912e-24  err_bound=3.14e-30  snr=1.56e+06  [used]
-  t=0.02500  |exact - series|=2.194e-21  err_bound=3.19e-30  snr=6.88e+08  [used]
-  t=0.04000  |exact - series|=1.012e-18  err_bound=3.25e-30  snr=3.11e+11  [used]
-[oracle.ed] fitted_slope = 13.04 (expected = 13.0, tol = 0.3) -> PASS
+weylc run examples/toric_boundary.weyl --json
 ```
 
 ### External ED Cross-Check (`weylc export-ed` & QuSpin `user_basis`)

@@ -235,7 +235,7 @@ compare H_eff through total order 10 with exact diagonalization on L = 12, W = 2
         using double-double arithmetic, residual protocol of section 6.7
 ```
 
-在 Stage A 中，自由费米子裁判将 14 阶以内的全部 $e_0$ 与 $t_\delta$ 有理数系数与精确解 $\omega(k) = 2\sqrt{1 + x^2 - 2x\cos k}$ 逐项比对，**容差严格为零**。进入 Stage B 后，ED 裁判在稳定子约化后的 $L = 12, W = 2$ 柱面上以 double-double 精度（约 106 位有效尾数）沿固定射线 $(x, \kappa_1, \kappa_2) = t(\alpha, \beta_1, \beta_2)$（$t \in [0.01, 0.15]$）计算真空与单粒子两扇区的能量差，拟合残差双对数斜率 $|E_{\mathrm{ED}}(t) - E_{\mathrm{pCUT}}^{(n)}(t)| \propto t^r$ 并与首个遗漏非零阶 $r < L$ 比较（容差 $0.3$）。比对失败时裁判会定位 `first_bad_order`，但浮点 ED 结果永不作为数据回流，也不会把近似值升级为 `Exact`。
+在 Stage A 中，自由费米子裁判将 14 阶以内的全部 $e_0$ 与 $t_\delta$ 有理数系数与精确解 $\omega(k) = 2\sqrt{1 + x^2 - 2x\cos k}$ 逐项比对，**容差严格为零**。进入 Stage B 后，ED 裁判在稳定子约化后的 $L = 12, W = 2$ 柱面上以 double-double 精度（约 106 位有效尾数）沿固定射线 $(x, \kappa_1, \kappa_2) = t(\alpha, \beta_1, \beta_2)$（$t \in [0.01, 0.15]$）计算真空与单粒子两扇区的能量差。[残差协议](./exact-diagonalization) 检验余项是否按 $n+1$ 阶或更快衰减。能定位出错阶次时，报告会给出 `first_bad_order`。级数保留原有误差等级。
 
 当裁判失败（例如变异测试或漏算某长度团簇）时，`weyl-oracle` 会输出结构化遥测记录供 `weylc replay` 确定性重放：
 
@@ -253,7 +253,7 @@ compare H_eff through total order 10 with exact diagonalization on L = 12, W = 2
     "expected_slope": 13.0,
     "precision": "double-double",
     "size_L": 16,
-    "first_bad_order": 8
+    "first_bad_order": 9
   },
   "hints": ["terms at order 8 involve clusters of length 9 for the first time"]
 }
