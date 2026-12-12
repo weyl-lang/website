@@ -184,9 +184,11 @@ The anticommutator $[a, b]_+$ has the same rule with $\epsilon = -1$. For `Mixed
 
 ### 5.5 Hamiltonian claims: T-Ham
 
-$$\frac{\Gamma \vdash H \Rightarrow \mathrm{Op}[\gamma; q; \rho; h; S; \sigma; f] \mathbin{@} \varepsilon \qquad h = \mathrm{Herm} \qquad f = \mathrm{Even} \qquad \mathrm{diam}(S) \le R_{\max}}{\Gamma \vdash \mathtt{claim}\ H : \mathrm{Hermitian, local}\ \ \mathsf{ok}}\;(\textsc{T-Ham})$$
+$$\frac{\Gamma \vdash H \Rightarrow \mathrm{Op}[\gamma; q; \rho; h; S; \sigma; f] \mathbin{@} \varepsilon \qquad h = \mathrm{Herm} \qquad f = \mathrm{Even} \qquad Q_{\mathrm{para}}(H) = 0 \qquad \mathrm{diam}(S) \le R_{\max}}{\Gamma \vdash \mathtt{claim}\ H : \mathrm{Hamiltonian, local}\ \ \mathsf{ok}}\;(\textsc{T-Ham})$$
 
-The premises are checked by `check_hermitian_local` and fail with `E0301`, `E0305` and `E0303`. $\mathrm{diam}(S)$ is the largest Manhattan distance between cell offsets of the support. The condition is sufficient, not necessary: the `Gen` fallback of Add can reject a Hamiltonian that is Hermitian.
+`check_operator_properties` checks the properties in the claim. `Hermitian` alone requires self-adjointness (`E0301`). `Hamiltonian` also requires even fermion parity and a proof of zero total parafermion charge from the front end (`E0305`). `local` requires the same parity and charge conditions and a support diameter of at most 4 (`E0303`).
+
+The diameter is the largest distance between any two sites in the support. For concrete sites on a finite cluster, the compiler uses the shortest distance given the lattice geometry and boundary conditions. Sites 1 and 10 are nine steps apart on a ten-site open chain and one step apart on a ring. Symbolic cell offsets use Manhattan distance, with displacements wrapped on finite rings.
 
 ### 5.6 Finite sums (Sum) and $L$-independence
 

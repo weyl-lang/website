@@ -27,6 +27,8 @@ Weyl 的表层语法遵循一条核心准则：**源码读起来应当像理论�
 | `compare` | 调度独立解析或数值裁判对展开结果进行隔离验证 | `compare H_eff with free fermions at κ₁ = κ₂ = 0` |
 | `theorem` | 声明带全称量词的数学命题，先反例预检再交 Lean 4 证明 | `theorem for all G, K : [A_v^K, T_l^K] = 0` |
 
+用 `claim A : Hermitian` 检查自伴性，用 `claim H : Hamiltonian` 检查哈密顿量的物理条件。要同时检查作用范围，可写 `claim H : Hamiltonian, local`。例如，费米子算符 `c_1 + c†_1` 自伴但宇称为奇，因此只能通过这里的第一种声明。详见[类型系统](./type-theory)。
+
 ::: info 有限检查与全称定理的语法隔离
 Weyl 在语法层面严格区分 `check … for G = S₃`（有限实例精确核验）与 `theorem for all G, K`（一般全称命题）。类型器永远不会将有限实例的通过结果冒充为一般定理。
 :::

@@ -13,8 +13,8 @@ const platforms = [
     label: { zh: 'macOS / Linux', en: 'macOS / Linux' },
     code: 'curl -fsSL https://www.weyl-lang.org/install.sh | sh',
     note: {
-      zh: '安装到 ~/.weyl（weylc、示例与 Lean 工程），并把 ~/.weyl/bin 加入 PATH。Linux 版为静态链接，适用于任何发行版，包括计算集群。',
-      en: 'Installs to ~/.weyl (weylc, the examples and the Lean project) and adds ~/.weyl/bin to PATH. The Linux build is statically linked and runs on any distribution, including compute clusters.',
+      zh: '安装到 ~/.weyl（weylc、示例与 Lean 工程），并把 ~/.weyl/bin 加入 PATH。GNU/Linux 版需要 glibc、BLAS 和 LAPACK。Debian 或 Ubuntu 用户请先运行 sudo apt install libblas3 liblapack3。',
+      en: 'Installs weylc, examples and the Lean project into ~/.weyl and adds ~/.weyl/bin to PATH. GNU/Linux builds require glibc, BLAS and LAPACK. On Debian or Ubuntu, run sudo apt install libblas3 liblapack3 first.',
     },
   },
   {

@@ -67,6 +67,8 @@ $$\mathrm{div\_err}(a, b) = (I \div D) + (J \div D^2) \cdot \mathrm{Supp}(a_0) +
 
 The middle term is the remainder of $b$ relative to its leading part, $1/(b_0 + O(J)) = b_0^{-1}\,(1 + O(J \div D))$, carried through $a_0 / b_0$. If $a$ is an exact zero the result is `Exact`. The epistemic sources are always joined, $E_a \cup E_b$. So a value built from an estimate keeps that estimate's sources after inversion. With $x_c$ from a dlog-Padé fit, `define inv_xc ≔ 1 / x_c` still carries `PadeSpread`, and `claim inv_xc = 1` is rejected with `E0330`, just as `claim x_c = 1` is.
 
+In the Hubbard dimer, `H_eff` has remainder $O(t^5)$. The expressions `H_eff / t²`, `H_eff / (t * t)` and `H_eff / q` after `define q ≔ t²` all have remainder $O(t^3)$. The compiler follows definitions when counting powers of the small parameter in the denominator, so all three forms lose two orders of precision.
+
 ### A two-parameter example
 
 Take

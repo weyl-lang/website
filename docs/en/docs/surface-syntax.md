@@ -27,6 +27,8 @@ Every `.weyl` file is a sequence of top-level statements introduced by 12 Englis
 | `compare` | Invokes an independent analytical or numerical oracle | `compare H_eff with free fermions at κ₁ = κ₂ = 0` |
 | `theorem` | States a universally quantified theorem (falsify first, then Lean 4) | `theorem for all G, K : [A_v^K, T_l^K] = 0` |
 
+Use `claim A : Hermitian` for self-adjointness and `claim H : Hamiltonian` for the physical conditions on a Hamiltonian. To check the interaction range as well, write `claim H : Hamiltonian, local`. For example, the fermion operator `c_1 + c†_1` is self-adjoint but has odd parity, so only the first claim holds. See [Type Theory](./type-theory).
+
 ::: info Syntactic Separation of Finite Checks and Universal Theorems
 Weyl strictly separates `check … for G = S₃` (exact finite-instance verification in the kernel) from `theorem for all G, K` (universal mathematical statement routed to Lean 4). The type checker never conflates passing a finite check with proving a universal theorem.
 :::

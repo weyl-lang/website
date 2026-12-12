@@ -46,7 +46,7 @@
       "patterns": [
         {
           "name": "entity.name.function.weyl",
-          "match": "dlog-Padé|\\b(gauge|condense|condenses|dual|stack|couple|pCUT|Hermitian|local|unitary|projector|representation|commute|subgroups|Lagrangian|algebra|topological|boundary|paramagnet|qubit|positive|integer|small|parameter|finite|group|subgroup|unknown)\\b"
+          "match": "dlog-Padé|\\b(gauge|condense|condenses|dual|stack|couple|pCUT|Hermitian|Hamiltonian|local|unitary|projector|representation|commute|subgroups|Lagrangian|algebra|topological|boundary|paramagnet|qubit|positive|integer|small|parameter|finite|group|subgroup|unknown)\\b"
         }
       ]
     },

@@ -69,6 +69,8 @@ $$\mathrm{div\_err}(a, b) = (I \div D) + (J \div D^2) \cdot \mathrm{Supp}(a_0) +
 
 中间一项是 $b$ 相对其主部的余项 $1/(b_0 + O(J)) = b_0^{-1}\,(1 + O(J \div D))$ 经 $a_0 / b_0$ 传过来的部分。$a$ 为精确零时结果为 `Exact`。认知来源总是取并 $E_a \cup E_b$，所以由估计值构造的量取逆后仍带着该估计的来源：$x_c$ 来自 dlog-Padé 拟合时，`define inv_xc ≔ 1 / x_c` 仍带 `PadeSpread`，`claim inv_xc = 1` 与 `claim x_c = 1` 一样以 `E0330` 拒绝。
 
+以 Hubbard 二聚体为例，`H_eff` 的余项为 $O(t^5)$。`H_eff / t²`、`H_eff / (t * t)` 和先定义 `define q ≔ t²` 再写的 `H_eff / q` 都得到 $O(t^3)$。编译器沿定义追踪分母中小参数的幂次，因此三种写法都损失两阶精度。
+
 ### 一个双参数例子
 
 取

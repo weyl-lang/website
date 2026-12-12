@@ -95,6 +95,7 @@ const WEYL_COMBINATORS = new Set([
   'pCUT',
   'dlog-Padé',
   'Hermitian',
+  'Hamiltonian',
   'local',
   'unitary',
   'projector',

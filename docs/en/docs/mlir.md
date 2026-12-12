@@ -142,9 +142,11 @@ Tables are private globals named `__weyl_tbl_<len>_<function>_<table>`. The seri
 `weylc compile` exists when `weylc` is built with the `mlir` feature. It needs `mlir-opt`, `mlir-translate` and `clang` from one LLVM installation (found in `/usr/lib/llvm-N/bin`, newest first, then `PATH`, or given with `--toolchain DIR`):
 
 ```console
-$ weylc compile examples/hubbard_dimer_sw.weyl -o hubbard.so
+$ weylc compile examples/hubbard_dimer_sw.weyl --order 4 -o hubbard.so
 $ weylc compile --tir-json kernels.json -o kernels.so --kernel 0,2 -O 3
 ```
+
+When compiling Weyl source, `--order N` follows the same rule as `weylc run`. Supply a positive integer. Each expansion stops at the smaller of its declared order and `N`, so the first command computes through at most fourth order. `--tir-json` reads generated kernels directly and skips expansion.
 
 The output is a shared library (or, with `--object`, a relocatable object), plus `hubbard.so.h` and `hubbard.so.json`. Every exported kernel has one checked entry point:
 

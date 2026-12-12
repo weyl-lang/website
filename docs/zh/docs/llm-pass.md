@@ -177,7 +177,9 @@ pub struct ReplayEntry {
 
 `weyl-neural-rt` 把同一条“不可信加速器”原则用于神经势。它引入的自由度是分子构型（原子种类与笛卡尔坐标）；能量是原子能量之和，每个原子能量是一个作用在其邻域径向与角向（Behler G4/G5）对称函数上的小网络，力是该能量的精确梯度。模型是若干个独立拟合的网络组成的**委员会**，以 JSON 存储；`train::fit` 可由参考能量确定性地拟合出一个。委员会也可以由 $O(3)$ 等变消息传递网络组成，其 Clebsch–Gordan 耦合来自 `weyl-rep`。启用 `onnx` 特性时，某一原子种类的网络可以是由 ONNX Runtime 执行的 ONNX 模型（从 `ORT_DYLIB_PATH` 或系统库加载）；ONNX Runtime 不做微分，因此计算图须同时输出对输入的梯度。固定批次的描述符、等变网络与稠密网络求值可在 GPU 上运行（[GPU 计算](./llvm-cranelift#gpu-计算-wgpu)）。
 
-网络预测只能经由认知分量进入误差格：每次推理都返回 `Evaluation`，其误差等级固定为 `Err::epistemic`、来源为 `NeuralPotential { model }`，不存在任何从网络输出构造 Exact 等级的途径；委员会的方差与各成员取值则作为 `RuntimeUncertainty` 随数值一同传递。运行时同时实施置信度门控与回退：一旦委员会的能量或力离散度超过阈值，或描述符超出训练集见过的范围，`Runtime::evaluate` 即拒绝该预测。若配置了回退（`Reference`，如解析势或外部程序），则交由回退给出答案，并在结果中记录回答者与触发原因（即 `require … otherwise …` 的规则）；若未配置回退，违反阈值则直接构成硬错误。
+神经网络预测的 `Evaluation` 带有 `Err::epistemic` 分级，来源为 `NeuralPotential { model }`。`RuntimeUncertainty` 保存各成员的预测值。至少有两个成员时，运行时还会报告能量方差。只有一个成员时，`sigma2` 为空，若要求检查能量或力的离散度，运行时会报告 `SpreadUnavailable`。
+
+`Runtime::evaluate` 会检查离散度阈值和描述符的训练范围。硬阈值检查失败时直接拒绝样本。软阈值检查失败或描述符超出训练范围时，运行时调用已配置的 `Reference`，并记录结果来源和回退原因。未配置参考计算时，运行时拒绝该样本。
 
 测试中用四个网络的委员会拟合 Morse 三聚体。在训练范围内，预测被接受且足够准确。三个范围之外的分子全部交给回退，没有回退时全部被拒绝。
 

@@ -39,7 +39,7 @@ case "$arch" in
   *) die "no prebuilt weylc for CPU '$arch'; build from source: https://www.weyl-lang.org/download" ;;
 esac
 case "$os" in
-  Linux) target="$arch-unknown-linux-musl" ;;
+  Linux) target="$arch-unknown-linux-gnu" ;;
   Darwin)
     # A shell running under Rosetta reports x86_64 on Apple silicon.
     if [ "$arch" = x86_64 ] && [ "$(sysctl -n sysctl.proc_translated 2>/dev/null || echo 0)" = 1 ]; then

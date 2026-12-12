@@ -184,9 +184,11 @@ $$\frac{\Gamma \vdash a \Rightarrow \mathrm{Op}_{\mathfrak{A}}[\gamma_1; \ldots]
 
 ### 5.5 哈密顿量声明 T-Ham
 
-$$\frac{\Gamma \vdash H \Rightarrow \mathrm{Op}[\gamma; q; \rho; h; S; \sigma; f] \mathbin{@} \varepsilon \qquad h = \mathrm{Herm} \qquad f = \mathrm{Even} \qquad \mathrm{diam}(S) \le R_{\max}}{\Gamma \vdash \mathtt{claim}\ H : \mathrm{Hermitian, local}\ \ \mathsf{ok}}\;(\textsc{T-Ham})$$
+$$\frac{\Gamma \vdash H \Rightarrow \mathrm{Op}[\gamma; q; \rho; h; S; \sigma; f] \mathbin{@} \varepsilon \qquad h = \mathrm{Herm} \qquad f = \mathrm{Even} \qquad Q_{\mathrm{para}}(H) = 0 \qquad \mathrm{diam}(S) \le R_{\max}}{\Gamma \vdash \mathtt{claim}\ H : \mathrm{Hamiltonian, local}\ \ \mathsf{ok}}\;(\textsc{T-Ham})$$
 
-三个前提由 `check_hermitian_local` 检查，分别以 `E0301`、`E0305`、`E0303` 失败。$\mathrm{diam}(S)$ 是支撑中原胞偏移之间的最大曼哈顿距离。这是充分而非必要条件：Add 的 `Gen` 退化可能拒绝一个实际厄米的哈密顿量。
+`check_operator_properties` 按声明检查算符。单独声明 `Hermitian` 只要求自伴（`E0301`）。`Hamiltonian` 还要求费米子宇称为偶，且前端能确认平行费米子的总荷为零（`E0305`）。`local` 也要求偶宇称和荷中性，并将支撑直径限制在 4 以内（`E0303`）。
+
+支撑直径是任意两个支撑格点之间距离的最大值。对有限簇上的具体格点，编译器按晶格几何和边界条件计算最短距离。例如，十格点开链上格点 1 和 10 相距 9，在环上只相距 1。对符号原胞偏移，编译器使用曼哈顿距离，有限环上的位移按周期折回。
 
 ### 5.6 有限求和 Sum 与 $L$ 无关性
 

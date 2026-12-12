@@ -142,9 +142,11 @@ $ cargo run -p weyl-mlir --example emit                                 # 一个
 `weylc compile` 在以 `mlir` 特性构建 `weylc` 时可用。它需要同一 LLVM 安装中的 `mlir-opt`、`mlir-translate` 与 `clang`（依次在 `/usr/lib/llvm-N/bin` 中从新到旧查找，再查 `PATH`，或由 `--toolchain DIR` 指定）：
 
 ```console
-$ weylc compile examples/hubbard_dimer_sw.weyl -o hubbard.so
+$ weylc compile examples/hubbard_dimer_sw.weyl --order 4 -o hubbard.so
 $ weylc compile --tir-json kernels.json -o kernels.so --kernel 0,2 -O 3
 ```
+
+编译 Weyl 源文件时，`--order N` 与 `weylc run` 使用相同的规则。`N` 必须是正整数，每个展开分别取源码指定阶数与 `N` 中较小的值。上例最多计算到四阶。`--tir-json` 直接读取已生成的内核，跳过展开。
 
 输出为共享库（加 `--object` 则为可重定位目标文件），另附 `hubbard.so.h` 与 `hubbard.so.json`。每个导出内核有一个带检查的入口：
 
