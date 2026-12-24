@@ -1,6 +1,6 @@
 ---
 title: External Interop & Ecosystem Integration
-description: What Weyl builds and what it reuses, the order in which it reaches external code, the `weyl-ffi` boundary (C ABI, Python, Eigen, LAPACK, ARPACK, ITensor, HDF5), SDP and quantum backends, and the `External` source tag.
+description: What Weyl builds and what it reuses, the order in which it reaches external code, the `weyl-ffi` boundary (C ABI, Python, Eigen, LAPACK, ITensor, HDF5), SDP solving, and the `External` source tag.
 group: Compilers & AI Scheduling
 subgroup: Ecosystem Interop
 order: 22
@@ -24,7 +24,7 @@ Weyl implements only what no existing tool provides: the physics type system, er
 External code is reached in this order, and a lower tier is used only when the higher one cannot do the job:
 
 1. **Data or scripts, run out of process**: FORM, GAP, msolve, QuSpin, TeNPy, ITensors.jl, CSDP, Lean.
-2. **C ABI** (`weyl-ffi`): LAPACK, ARPACK, Julia `ccall`, any C caller.
+2. **C ABI** (`weyl-ffi`): LAPACK, Julia `ccall`, any C caller.
 3. **Python extension** (PyO3): NumPy, SciPy, TeNPy.
 4. **C++ through `cxx`**: Eigen, ITensor v3. C++ exceptions arrive in Rust as `Err`.
 
@@ -72,7 +72,7 @@ $ python3 ed_out/solve_ed_quspin.py ed_out/ed_model.json
 
 `weyl-ffi` builds as an `rlib` and a `cdylib`. No core crate depends on it, and every number that crosses it is an `f64`: foreign code is a numerical backend or a second implementation for checks, never a source of exact values. Kernels that ask for double-double precision are refused (`WEYL_E_PRECISION`).
 
-**Outbound.** The C ABI (`include/weyl.h`) exposes the kernels of `weylc dump-ir --emit tir-json` behind one opaque handle. Functions return `0` or a negative `WEYL_E_*` code, strings are released with `weyl_string_free`, and no panic unwinds into the caller. The `python` feature builds the `weyl` module (`Kernels`, `NativeKernels`, `NeuralRuntime`). Vectors are exchanged as NumPy arrays without copying, and an output that overlaps its input is rejected.
+**Outbound.** The C ABI (`include/weyl.h`) exposes the kernels of `weylc dump-ir --emit tir-json` behind one opaque handle. Functions return `0` or a negative `WEYL_E_*` code, strings are released with `weyl_string_free`, and no panic unwinds into the caller. The `python` feature builds the `weyl` module (`Kernels`). Vectors are exchanged as NumPy arrays without copying, and an output that overlaps its input is rejected.
 
 ```c
 char *error = NULL;
@@ -94,13 +94,12 @@ rc = ccall((:weyl_kernel_apply, "libweyl_ffi"), Cint,
 | --- | --- | --- |
 | `eigen` | Eigen `SelfAdjointEigenSolver` via `cxx` | Dense eigenvalues, cross-checked against the Rust Jacobi reference |
 | `lapack` | LAPACK via `lax::Lapack::eigh` | Same |
-| `arpack` | ARPACK `dsaupd`/`dseupd` | Lowest eigenpairs of a large matvec kernel by reverse communication; one process-wide lock, since ARPACK keeps state in `SAVE` variables |
 | `itensor` | ITensor v3 via `cxx` | DMRG ground state of a Pauli Hamiltonian, returning energy, variance $\langle H^2\rangle - \langle H\rangle^2$ and largest bond dimension; runs are serialized and reseeded, so a seed fixes the result |
 | `hdf5` | `hdf5-metno` | `Kernels::write_hdf5`: one group per kernel with its kind, description and error grade as variable-length UTF-8 attributes, its numbers as datasets, and its full TIR JSON as `tir_json`, the only place exact values are kept; a null dataspace reads as an error |
 
 Without any feature, `Kernels::tenpy_script` and `Kernels::itensor_script` turn a full-basis matvec kernel into a runnable TeNPy or ITensors.jl DMRG script whose Pauli strings are merged exactly; the script prints `{"energy": …}`. On the four-site transverse-field Ising kernel of the tests, the Jacobi, Eigen and LAPACK solvers agree to $10^{-10}$.
 
-The default build links BLAS and LAPACK. Set `WEYL_LAPACK_LIB_DIR` for nonstandard library locations. The `hdf5` feature uses `hdf5-metno` to discover the HDF5 development libraries. Other features require Eigen headers (`WEYL_EIGEN_INCLUDE`), ARPACK (`WEYL_ARPACK_LIB_DIR`), a built ITensor tree (`WEYL_ITENSOR_DIR`) or Python development files.
+The default build links BLAS and LAPACK. Set `WEYL_LAPACK_LIB_DIR` for nonstandard library locations. The `hdf5` feature uses `hdf5-metno` to discover the HDF5 development libraries. Other features require Eigen headers (`WEYL_EIGEN_INCLUDE`), a built ITensor tree (`WEYL_ITENSOR_DIR`) or Python development files.
 
 ## SDP Solving (`weylc sdp`)
 
@@ -115,17 +114,6 @@ The solution records objective, dual bound, relative gap, primal and dual infeas
 $ weylc sdp examples/spectral_sdp.json -o blocks.json --solve solution.json
 ```
 
-## Quantum Circuits (`weylc quantum`)
-
-A full-basis Hermitian matvec kernel can be run as a time evolution:
-
-```console
-$ weylc quantum kernels.json --hamiltonian 0 --observable 1 --initial 5 \
-    --time 1.0 --steps 40 --order 2 --shots 10000 --qasm circuit.qasm --job job.json
-```
-
-The Hamiltonian's Pauli terms become a first- or second-order product formula for $e^{-iHt}$, written as OpenQASM 3 over `qubit[n] q` (qubit $i$ is bit $i$ of the basis index; the identity part is a `gphase`). The job file records the Hamiltonian, observable, sector, initial basis state, Trotter settings, shots, seed and noise model, with a rigorous commutator bound on the product formula's state error. The built-in statevector backend runs the program as read back from the OpenQASM text, optionally with depolarizing noise after each gate (`--single`, `--two`, `--trajectories`), and samples each observable term `--shots` times (0 reads the statevector exactly). The result gives the estimate, its standard error, a Hoeffding half-width at confidence $1 - 10^{-3}$, and the Trotter bound on the expectation. Its error tag lists the backend, the Trotter bound, the samples and the noise; it is never `Exact`.
-
 ## The `External` Source Tag
 
 A quantity that comes from outside the compiler is declared with its uncertainty and source:
@@ -134,4 +122,4 @@ A quantity that comes from outside the compiler is declared with its uncertainty
 given  E_b : energy ± σ from sdpb
 ```
 
-Its error tag gets the epistemic source `EpiSource::External("sdpb")`, shown as `Epi{sdpb}`. The name is a free string; versions and precision are not part of the tag. Values from foreign solvers (QuSpin, SciPy, ITensor, CSDP, the quantum backend) may serve only as oracle comparisons, extrapolation inputs or numerical bounds. Symbolic candidates (msolve bases, imported group tables) become `Exact` only after Weyl's own exact verification.
+Its error tag gets the epistemic source `EpiSource::External("sdpb")`, shown as `Epi{sdpb}`. The name is a free string; versions and precision are not part of the tag. Values from foreign solvers (QuSpin, SciPy, ITensor, CSDP) may serve only as oracle comparisons, extrapolation inputs or numerical bounds. Symbolic candidates (msolve bases, imported group tables) become `Exact` only after Weyl's own exact verification.

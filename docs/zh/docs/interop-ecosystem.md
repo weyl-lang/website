@@ -1,6 +1,6 @@
 ---
 title: 外部软件互操作与生态集成
-description: Weyl 自己实现什么、复用什么，调用外部代码的优先顺序，`weyl-ffi` 边界（C ABI、Python、Eigen、LAPACK、ARPACK、ITensor、HDF5），SDP 与量子后端，以及 `External` 来源标签。
+description: Weyl 自己实现什么、复用什么，调用外部代码的优先顺序，`weyl-ffi` 边界（C ABI、Python、Eigen、LAPACK、ITensor、HDF5），SDP 求解，以及 `External` 来源标签。
 group: 编译器与 AI 调度
 subgroup: 生态互操作
 order: 22
@@ -24,7 +24,7 @@ Weyl 只实现现有工具没有提供的部分：物理类型系统、误差标
 调用外部代码按下列顺序，只有上一层做不到时才用下一层：
 
 1. **数据或脚本，进程外运行**：FORM、GAP、msolve、QuSpin、TeNPy、ITensors.jl、CSDP、Lean。
-2. **C ABI**（`weyl-ffi`）：LAPACK、ARPACK、Julia `ccall`，以及任何 C 调用方。
+2. **C ABI**（`weyl-ffi`）：LAPACK、Julia `ccall`，以及任何 C 调用方。
 3. **Python 扩展**（PyO3）：NumPy、SciPy、TeNPy。
 4. **经 `cxx` 的 C++**：Eigen、ITensor v3。C++ 异常在 Rust 侧成为 `Err`。
 
@@ -72,7 +72,7 @@ $ python3 ed_out/solve_ed_quspin.py ed_out/ed_model.json
 
 `weyl-ffi` 构建为 `rlib` 和 `cdylib`。没有核心 crate 依赖它，穿过它的每个数都是 `f64`：外部代码只是数值后端或用于检查的第二实现，绝不是精确值的来源。要求 double-double 精度的内核会被拒绝（`WEYL_E_PRECISION`）。
 
-**向外。** C ABI（`include/weyl.h`）通过一个不透明句柄暴露 `weylc dump-ir --emit tir-json` 产生的内核。函数返回 `0` 或负的 `WEYL_E_*` 码，字符串用 `weyl_string_free` 释放，panic 不会展开到调用方。`python` feature 构建 `weyl` 模块（`Kernels`、`NativeKernels`、`NeuralRuntime`）。向量以 NumPy 数组零拷贝交换，输出与输入内存重叠时拒绝。
+**向外。** C ABI（`include/weyl.h`）通过一个不透明句柄暴露 `weylc dump-ir --emit tir-json` 产生的内核。函数返回 `0` 或负的 `WEYL_E_*` 码，字符串用 `weyl_string_free` 释放，panic 不会展开到调用方。`python` feature 构建 `weyl` 模块（`Kernels`）。向量以 NumPy 数组零拷贝交换，输出与输入内存重叠时拒绝。
 
 ```c
 char *error = NULL;
@@ -94,13 +94,12 @@ rc = ccall((:weyl_kernel_apply, "libweyl_ffi"), Cint,
 | --- | --- | --- |
 | `eigen` | 经 `cxx` 的 Eigen `SelfAdjointEigenSolver` | 稠密本征值，与 Rust 的 Jacobi 参考实现互相校验 |
 | `lapack` | 通过 `lax::Lapack::eigh` 调用 LAPACK | 同上 |
-| `arpack` | ARPACK `dsaupd`/`dseupd` | 以反向通信求大型 matvec 内核的最低本征对；ARPACK 把状态存在 `SAVE` 变量里，因此全进程只用一把锁 |
 | `itensor` | 经 `cxx` 的 ITensor v3 | Pauli 哈密顿量的 DMRG 基态，返回能量、方差 $\langle H^2\rangle - \langle H\rangle^2$ 和最大键维；各次运行串行并重新播种，种子决定结果 |
 | `hdf5` | `hdf5-metno` | `Kernels::write_hdf5`：每个内核一个组，变长 UTF-8 属性记录种类、描述和误差等级，数值写成数据集，完整 TIR JSON 写入 `tir_json`（精确值只保存在这里）；空 dataspace 读作错误 |
 
 不启用任何 feature 时，`Kernels::tenpy_script` 和 `Kernels::itensor_script` 也能把全基 matvec 内核转成可运行的 TeNPy 或 ITensors.jl DMRG 脚本，其中的 Pauli 串经过精确合并，脚本输出 `{"energy": …}`。在测试用的四格点横场 Ising 内核上，Jacobi、Eigen 和 LAPACK 三者一致到 $10^{-10}$。
 
-默认构建链接 BLAS 和 LAPACK。安装在非标准路径时可设置 `WEYL_LAPACK_LIB_DIR`。`hdf5` 功能通过 `hdf5-metno` 查找 HDF5 开发库。其他可选功能分别需要 Eigen 头文件（`WEYL_EIGEN_INCLUDE`）、ARPACK（`WEYL_ARPACK_LIB_DIR`）、已构建的 ITensor 目录（`WEYL_ITENSOR_DIR`）或 Python 开发文件。
+默认构建链接 BLAS 和 LAPACK。安装在非标准路径时可设置 `WEYL_LAPACK_LIB_DIR`。`hdf5` 功能通过 `hdf5-metno` 查找 HDF5 开发库。其他可选功能分别需要 Eigen 头文件（`WEYL_EIGEN_INCLUDE`）、已构建的 ITensor 目录（`WEYL_ITENSOR_DIR`）或 Python 开发文件。
 
 ## SDP 求解（`weylc sdp`）
 
@@ -115,17 +114,6 @@ rc = ccall((:weyl_kernel_apply, "libweyl_ffi"), Cint,
 $ weylc sdp examples/spectral_sdp.json -o blocks.json --solve solution.json
 ```
 
-## 量子线路（`weylc quantum`）
-
-全基厄米 matvec 内核可以作为时间演化运行：
-
-```console
-$ weylc quantum kernels.json --hamiltonian 0 --observable 1 --initial 5 \
-    --time 1.0 --steps 40 --order 2 --shots 10000 --qasm circuit.qasm --job job.json
-```
-
-哈密顿量的 Pauli 项构成 $e^{-iHt}$ 的一阶或二阶乘积公式，写成作用于 `qubit[n] q` 的 OpenQASM 3 程序（量子比特 $i$ 对应基矢编号的第 $i$ 位，恒等部分为 `gphase`）。作业文件记录哈密顿量、观测量、扇区、初始基态、Trotter 设置、采样次数、种子和噪声模型，并给出乘积公式态误差的严格对易子界。内置态矢量后端运行从 OpenQASM 文本读回的程序，可在每个门后加退极化噪声（`--single`、`--two`、`--trajectories`），并对观测量的每一项采样 `--shots` 次（0 表示直接读态矢量）。结果给出估计值、标准误差、置信度 $1 - 10^{-3}$ 下的 Hoeffding 半宽，以及期望值上的 Trotter 界。误差标签列出后端、Trotter 界、采样与噪声，永远不是 `Exact`。
-
 ## `External` 来源标签
 
 来自编译器之外的量要连同不确定度和来源一起声明：
@@ -134,4 +122,4 @@ $ weylc quantum kernels.json --hamiltonian 0 --observable 1 --initial 5 \
 given  E_b : energy ± σ from sdpb
 ```
 
-它的误差标签得到认知来源 `EpiSource::External("sdpb")`，显示为 `Epi{sdpb}`。名字是任意字符串，版本和精度不属于标签。外部求解器（QuSpin、SciPy、ITensor、CSDP、量子后端）的数值只能用作裁判比较、外推输入或数值界。符号候选（msolve 的基、导入的群表）只有经过 Weyl 自身的精确验证后才能成为 `Exact`。
+它的误差标签得到认知来源 `EpiSource::External("sdpb")`，显示为 `Epi{sdpb}`。名字是任意字符串，版本和精度不属于标签。外部求解器（QuSpin、SciPy、ITensor、CSDP）的数值只能用作裁判比较、外推输入或数值界。符号候选（msolve 的基、导入的群表）只有经过 Weyl 自身的精确验证后才能成为 `Exact`。

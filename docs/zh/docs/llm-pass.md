@@ -1,12 +1,12 @@
 ---
 title: LLM Pass 与 MCP 沙盒
-description: 详解 Weyl 如何通过 weyl-mcp 与 weyl-neural-rt 将大语言模型封装为不可信的超优化与策略提案 Pass：最小权限工具面、提案-验证闭环、认知标签擦除与字节级离线重放。
+description: 详解 Weyl 如何通过 weyl-mcp 将大语言模型封装为不可信的超优化与策略提案 Pass：最小权限工具面、提案-验证闭环、认知标签擦除与字节级离线重放。
 group: 编译器与 AI 调度
 subgroup: AI 调度
 order: 21
 ---
 
-在高阶微扰展开、团簇分片、IBP 主元排序与编译计划中，搜索空间与调度策略往往高度依赖物理直觉。Weyl 允许接入大语言模型（LLM）辅助这些复杂决策，但 LLM 只是一个不可信的策略提案 Pass，不能直接写入代数内核。
+在高阶微扰展开、团簇分片与推导调度中，搜索空间与调度策略往往高度依赖物理直觉。Weyl 允许接入大语言模型（LLM）辅助这些复杂决策，但 LLM 只是一个不可信的策略提案 Pass，不能直接写入代数内核。
 
 哪怕把 LLM 替换成一个纯随机调度器，Weyl 最终发布的计算结果要么与精确解**逐位一致**，要么被可信内核或独立裁判明确拒绝——LLM 永远无法伪造哪怕一个有理数系数。
 
@@ -36,16 +36,7 @@ weylc mcp examples/quantum_double_boundary.weyl examples/ribbon_composition.weyl
 | `weyl.budget.status` | 只读 | 查询当前会话剩余的 CPU 时、墙钟分钟、内存、磁盘与动作次数配额 |
 | `lean_goal_state`、`lean_apply_tactic`、`lean_search_lemma`、`lean_check` | 证明提案 | 为 `theorem` 的断言搜索证明：Lean 接受的策略才保留（拒绝 `sorry`、`native_decide` 与新公理）；只有 `lean_check` 重新检查整个文件并审计公理后，断言才算得证。每次调用记为一个 `lean.tool` 动作 |
 
-计划可用的 Pass 取决于当前活动输入，`weyl.passes.list` 返回的正是这一集合：
-
-| 输入 | Pass |
-| --- | --- |
-| `.weyl` 程序 | `pcut.coeffs`、`cluster.eval`、`sw.expand`、`sw.observables`、`series.dlog_pade`、`oracle.free_fermion`、`oracle.ed`、`oracle.sw_spectrum`，以及由 `require` 语句生成的 `gate.uncertainty` / `gate.fallback` 门控 |
-| IBP 关系或积分族 | `ibp.reduce`（单个主元计划）或 `ibp.optimize`（在至多 32 个计划中实测选优） |
-| 内核数组（`dump-ir --emit tir-json`） | `aot.optimize`，张量内核可先用 `tensor.replan` 规划收缩 |
-| 神经工作负载（`--neural-runtime`） | `neural.evaluate` |
-
-启用 `mlir` 特性时，程序或 IBP 的计划末尾可加 `aot.optimize`（[编译计划搜索](./mlir)）。可调参数包括展开阶数的推进节奏、团簇枚举顺序与分片、素数域个数 $K$、内存预算、ED 的柱面尺寸与扇区、重试策略、主元顺序与消元上限。
+计划可用的 Pass 取决于当前活动 `.weyl` 程序，`weyl.passes.list` 返回的正是这一集合（`pcut.coeffs`、`cluster.eval`、`sw.expand`、`sw.observables`、`series.dlog_pade`、`oracle.free_fermion`、`oracle.ed`、`oracle.sw_spectrum`，以及由 `require` 语句生成的 `gate.uncertainty` / `gate.fallback` 门控）。可调参数包括展开阶数的推进节奏、团簇枚举顺序与分片、素数域个数 $K$、内存预算、ED 的柱面尺寸与扇区以及重试策略。
 
 ## 提案-验证闭环与动作 Schema
 
@@ -179,67 +170,6 @@ pub struct ReplayEntry {
     pub result_sha256: String,                    // 规范化结果文档的 SHA-256 摘要
 }
 ```
-
-## 神经势运行时与置信度门控（`weyl-neural-rt`）
-
-`weyl-neural-rt` 把同一条“不可信加速器”原则用于神经势。它引入的自由度是分子构型（原子种类与笛卡尔坐标）；能量是原子能量之和，每个原子能量是一个作用在其邻域径向与角向（Behler G4/G5）对称函数上的小网络，力是该能量的精确梯度。模型是若干个独立拟合的网络组成的**委员会**，以 JSON 存储；`train::fit` 可由参考能量确定性地拟合出一个。委员会也可以由 $O(3)$ 等变消息传递网络组成，其 Clebsch–Gordan 耦合来自 `weyl-rep`。启用 `onnx` 特性时，某一原子种类的网络可以是由 ONNX Runtime 执行的 ONNX 模型（从 `ORT_DYLIB_PATH` 或系统库加载）；ONNX Runtime 不做微分，因此计算图须同时输出对输入的梯度。固定批次的描述符、等变网络与稠密网络求值可在 GPU 上运行（[GPU 计算](./llvm-cranelift#gpu-计算-wgpu)）。
-
-神经网络预测的 `Evaluation` 带有 `Err::epistemic` 分级，来源为 `NeuralPotential { model }`。`RuntimeUncertainty` 保存各成员的预测值。至少有两个成员时，运行时还会报告能量方差。只有一个成员时，`sigma2` 为空，若要求检查能量或力的离散度，运行时会报告 `SpreadUnavailable`。
-
-`Runtime::evaluate` 会检查离散度阈值和描述符的训练范围。硬阈值检查失败时直接拒绝样本。软阈值检查失败或描述符超出训练范围时，运行时调用已配置的 `Reference`，并记录结果来源和回退原因。未配置参考计算时，运行时拒绝该样本。
-
-测试中用四个网络的委员会拟合 Morse 三聚体。在训练范围内，预测被接受且足够准确。三个范围之外的分子全部交给回退，没有回退时全部被拒绝。
-
-### 表层 `require` 门控：硬门控、软门控与逐轴力门控
-
-门控阈值可以用 `.weyl` 表层语法书写，目标是量纲为能量或力的物理 `given` 声明：
-
-```weyl
-model neural_gate_demo
-given E : energy ± σ from neural potential demo
-given F : force ± σ from neural potential demo
-require uncertainty of E < 10⁻³ eV/atom otherwise fallback_dft
-require uncertainty of F_x < 2.5 × 10⁻⁴
-```
-
-`extract_surface_gates`（weylc/src/neural.rs）先解析并精化该文件，再把每条 `require uncertainty` 转为 `SurfaceGatePolicy`。`RuntimeSpec::apply_surface_gate` 把每条策略装入运行时的 `Gate`。两步都按失败即拒绝处理：
-
-- 源码有错误、阈值无法读取，或目标不是已声明的能量或力，都报错。门控绝不会被跳过或猜测。
-- 带单位的阈值换算到运行时声明的模型 `units`。例中 10⁻³ eV/atom 换算为 1 meV/atom。运行时未声明模型单位时报错。
-- `otherwise <action>` 必须指向运行时已配置的回退。指向别的回退，或运行时没有回退，都报错。
-
-两种写法的行为不同：
-
-- **硬门控**（不带 `otherwise` 的 `require`）。该物理量的违反就是错误，即使别的门控配置了回退也一样。
-- **软门控**（`require … otherwise <fallback>`）。违反时把该构型交给回退。
-
-同一物理量有多条 `require` 时，取最严的阈值。比较是严格的（`σ < t`），所以相等算违反，NaN 离散度也算违反。
-
-笛卡尔分量 `F_x`、`F_y`、`F_z` 通过 `F` 的声明确定量纲。它只门控该轴：取该轴上各原子标准差的最大值与阈值比较，其余轴保持不变。
-
-`Runtime::evaluate` 按固定顺序检查，因此硬违反绝不会被同时出现的软违反掩盖：
-
-1. 硬能量。
-2. 硬逐轴力。
-3. 硬总力。
-4. 超出训练域。
-5. 软能量。
-6. 软逐轴力。
-7. 软总力。
-
-第一个违反决定结果。硬违反是错误，其余违反都交由回退作答，结果中记录原因。
-
-门控已接入 MCP 沙盒：
-
-```bash
-weylc mcp configs.json --neural-runtime runtime.json --neural-gates gates.weyl
-```
-
-使用这些参数时，`configs.json` 被读作构型列表。在 MCP 的 JSON 输入 `{"neural": {…, "gates": "<.weyl 源码>"}}` 中，门控在 `RuntimeSpec::check` 之前应用。
-
-::: warning 未接通的部分
-分子构型不是表层语言中的种类：`.weyl` 文件只提供门控策略，构型来自 JSON。
-:::
 
 ```bash
 # 1. 启动受预算约束的 MCP 沙盒会话并记录重放日志

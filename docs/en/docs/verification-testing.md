@@ -157,4 +157,4 @@ Running the same derivation under the built-in heuristic scheduler, a random sch
 
 The build workflow selects Cargo packages by changed file paths and tests those packages with all features enabled. Changes under `lean/` also select `weyl-lean` and trigger a WeylLib build.
 
-Nightly jobs cover workspace physics tests, Lean library verification and parser fuzzing. For symbolic rewriting, Laporta elimination and MPO contractions, `weylc evolve` measures candidate plans offline and compares published outputs. The nightly workflow also replays the toric boundary MCP log and exports [verification results](./llm-pass).
+Nightly jobs cover workspace physics tests, dependency advisories, benchmark gates, Lean library verification, and parser fuzzing. The nightly workflow also replays the toric boundary MCP log and exports [verification results](./llm-pass).

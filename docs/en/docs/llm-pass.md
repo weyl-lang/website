@@ -1,12 +1,12 @@
 ---
 title: LLM Pass & MCP Sandbox
-description: How weyl-mcp and weyl-neural-rt encapsulate an LLM as an untrusted superoptimization and tactic-suggestion pass with zero algebraic write access, epistemic tagging, and bit-exact replay.
+description: How weyl-mcp encapsulates an LLM as an untrusted superoptimization and tactic-suggestion pass with zero algebraic write access, epistemic tagging, and bit-exact replay.
 group: Compilers & AI Scheduling
 subgroup: AI Scheduling
 order: 21
 ---
 
-High-order perturbation theory, cluster sharding, IBP pivot ordering and compiler plans involve vast combinatorial search spaces where physical intuition pays off. Weyl lets an LLM guide these decisions under one safety invariant: **the LLM is strictly an untrusted superoptimization and tactic-suggestion pass with zero direct write access to the algebraic kernel**.
+High-order perturbation theory, cluster sharding, and derivation scheduling involve vast combinatorial search spaces where physical intuition pays off. Weyl lets an LLM guide these decisions under one safety invariant: **the LLM is strictly an untrusted superoptimization and tactic-suggestion pass with zero direct write access to the algebraic kernel**.
 
 Replacing the LLM with a purely random scheduler yields either **bit-identical** published output or an explicit oracle rejection—an LLM can never forge or alter a single rational coefficient.
 
@@ -36,16 +36,7 @@ weylc mcp examples/quantum_double_boundary.weyl examples/ribbon_composition.weyl
 | `weyl.budget.status` | Read | Query remaining CPU-hour, wall-minute, memory, disk, and action quotas |
 | `lean_goal_state`, `lean_apply_tactic`, `lean_search_lemma`, `lean_check` | Propose | Search a proof of a `theorem` claim: a tactic is kept only if Lean accepts it (`sorry`, `native_decide` and new axioms are refused); the claim counts as proved only when `lean_check` re-checks the whole file and audits its axioms. Each call is logged as a `lean.tool` action |
 
-The passes a plan may use depend on the active input, and `weyl.passes.list` returns exactly that set:
-
-| Input | Passes |
-| --- | --- |
-| `.weyl` program | `pcut.coeffs`, `cluster.eval`, `sw.expand`, `sw.observables`, `series.dlog_pade`, `oracle.free_fermion`, `oracle.ed`, `oracle.sw_spectrum`, the `gate.uncertainty` / `gate.fallback` gates of its `require` statements |
-| IBP relations or integral family | `ibp.reduce` (one pivot plan) or `ibp.optimize` (measured search over up to 32 plans) |
-| Kernel array (`dump-ir --emit tir-json`) | `aot.optimize`, optionally preceded by `tensor.replan` for tensors |
-| Neural workload (`--neural-runtime`) | `neural.evaluate` |
-
-With the `mlir` feature, a program or IBP plan may end with `aot.optimize` ([compiler plan search](./mlir)). Pass parameters control expansion-order pacing, cluster enumeration order and sharding, prime-field count $K$, memory budgets, ED cylinder sizes and sectors, retry policy, pivot order and elimination limits.
+The passes a plan may use depend on the active `.weyl` program, and `weyl.passes.list` returns that exact set (`pcut.coeffs`, `cluster.eval`, `sw.expand`, `sw.observables`, `series.dlog_pade`, `oracle.free_fermion`, `oracle.ed`, `oracle.sw_spectrum`, and the `gate.uncertainty` / `gate.fallback` gates of its `require` statements). Pass parameters control expansion-order pacing, cluster enumeration order and sharding, prime-field count $K$, memory budgets, ED cylinder sizes and sectors, and retry policy.
 
 ## Proposal–Verification Loop & Action Schema
 
@@ -179,67 +170,6 @@ pub struct ReplayEntry {
     pub result_sha256: String,                    // SHA-256 of canonical result document
 }
 ```
-
-## Neural Runtime & Confidence Gating (`weyl-neural-rt`)
-
-`weyl-neural-rt` applies the same untrusted-accelerator rule to neural potentials. Its degree of freedom is a molecular configuration (species and Cartesian positions); the energy is a sum of atomic energies, each a small network over radial and angular (Behler G4/G5) symmetry functions of the atom's neighbourhood, and the forces are the exact gradient of that energy. A model is a *committee* of independently fitted networks, stored as JSON; `train::fit` fits one deterministically from reference energies. A committee may instead consist of $O(3)$-equivariant message-passing networks, whose Clebsch–Gordan couplings come from `weyl-rep`. With the `onnx` feature, a species' network may be an ONNX model run by ONNX Runtime (loaded from `ORT_DYLIB_PATH` or the system library); the graph must output its own input gradient, since ONNX Runtime does not differentiate. Descriptor, equivariant and dense evaluation of fixed batches can run on the GPU ([GPU compute](./llvm-cranelift#gpu-compute-wgpu)).
-
-A neural `Evaluation` carries `Err::epistemic` with source `NeuralPotential { model }`. `RuntimeUncertainty` includes the individual predictions and, for committees of at least two members, the energy variance. With a single member, `sigma2` is absent. An energy or force spread check then reports `SpreadUnavailable`.
-
-`Runtime::evaluate` checks spread thresholds and the training range of the descriptors. A failed hard threshold rejects the sample. A failed soft threshold or an out-of-range descriptor invokes the configured `Reference` and records the source and reason for the fallback. Without a reference, the runtime rejects the sample.
-
-In the test suite a committee of four networks is fitted to a Morse trimer. Inside the training range it is accepted and accurate. All three out-of-range molecules are sent to the fallback, or rejected when there is none.
-
-### Surface `require` gates: hard, soft, and per-axis force
-
-Gate thresholds can be written in `.weyl` surface syntax. The targets are physical `given` declarations whose dimension is energy or force:
-
-```weyl
-model neural_gate_demo
-given E : energy ± σ from neural potential demo
-given F : force ± σ from neural potential demo
-require uncertainty of E < 10⁻³ eV/atom otherwise fallback_dft
-require uncertainty of F_x < 2.5 × 10⁻⁴
-```
-
-`extract_surface_gates` (weylc/src/neural.rs) parses and elaborates the file, then turns each `require uncertainty` item into a `SurfaceGatePolicy`. `RuntimeSpec::apply_surface_gate` installs each policy in the runtime's `Gate`. Both steps fail closed:
-
-- A source with errors, an unreadable threshold, or a target that is not a declared energy or force is an error. A gate is never skipped or guessed.
-- A threshold written with a unit is converted to the runtime's declared model `units`. In the example, 10⁻³ eV/atom becomes 1 meV/atom. A unit with no declared model units is an error.
-- `otherwise <action>` must name the runtime's configured fallback. If it names another fallback, or the runtime has none, that is an error.
-
-The two forms behave differently:
-
-- **Hard** (`require` without `otherwise`). A violation of this quantity is an error, even if a fallback exists for other gates.
-- **Soft** (`require … otherwise <fallback>`). A violation sends the configuration to the fallback.
-
-When several `require`s target the same quantity, the tightest threshold wins. Comparisons are strict (`σ < t`), so equality violates, and so does a NaN spread.
-
-A Cartesian component `F_x`, `F_y` or `F_z` resolves its dimension through the declaration of `F`. It gates only that axis: the largest per-atom standard deviation along the axis is compared with the threshold, and the other axes are left unchanged.
-
-`Runtime::evaluate` checks in a fixed order, so a hard violation is never masked by a simultaneous soft one:
-
-1. Hard energy.
-2. Hard per-axis force.
-3. Hard total force.
-4. Out of the training domain.
-5. Soft energy.
-6. Soft per-axis force.
-7. Soft total force.
-
-The first violation decides the outcome. A hard violation is an error. Every other violation is answered by the fallback, and the result records why.
-
-The gates are wired into the MCP sandbox:
-
-```bash
-weylc mcp configs.json --neural-runtime runtime.json --neural-gates gates.weyl
-```
-
-With these flags, `configs.json` is read as a list of configurations. In the MCP JSON input `{"neural": {…, "gates": "<.weyl source>"}}`, the gates are applied before `RuntimeSpec::check`.
-
-::: warning Not connected
-Molecular configurations are not a kind in the surface language. The `.weyl` file supplies only gate policies, and the configurations come from JSON.
-:::
 
 ```bash
 # 1. Run a budget-bounded MCP sandbox session with append-only logging

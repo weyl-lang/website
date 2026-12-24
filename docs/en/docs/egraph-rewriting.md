@@ -82,12 +82,11 @@ Following e-graph extraction, model-level passes apply the rules cataloged in `w
 | `merge-coeff` / `factor-scalar` | SIR model | Combines identical normal words or factors shared scalar prefactors |
 | `external-candidate` | MCP sandbox | Untrusted candidate rewrite submitted via `weyl.rewrite.propose` |
 
-### Searching rewrite order
+### Custom rewrite rule priority
 
-With the `mlir` feature, `evolve` measures different rule orders on the same SIR. It checks candidate rewrites and compares the kernels, series and observables produced by the selected and default orders. The output is a JSON array of rule names that `run` can read directly.
+`weylc run` accepts `--rule-priority rules.json` containing a JSON array of rule names from `KNOWN_RULES` to control the order in which model-level SIR rewrite rules are tried:
 
 ```sh
-weylc evolve examples/toric_boundary.weyl -o rules.json
 weylc run examples/toric_boundary.weyl --rule-priority rules.json
 ```
 
