@@ -42,7 +42,7 @@ The checker is conservative, not complete: it can reject a correct program (Herm
 
 ## Quickstart with the `weylc` CLI
 
-The workspace has 19 Rust crates and ships one executable, `weylc`. Its built-in heuristic scheduler runs every pipeline offline, without an LLM:
+The workspace has 21 Rust crates and ships one executable, `weylc`. Its built-in heuristic scheduler runs every pipeline offline, without an LLM:
 
 ```bash
 # 1. Parse, elaborate, and run all static physics checks
@@ -129,9 +129,9 @@ error[E0412]: pCUT requires a provably equidistant unperturbed spectrum
   --> examples/toric_boundary.weyl:17:15
    |
 17 | define H₀ ≔ − J Σ_v A_v − J Σ_p B_p − Σ_i P_i
-   |               ^^^^^^^^^ term `A` carries non-integer coupling `J (continuous real)`; no common energy quantum exists
-   | [T-Pcut] coupling `J (continuous real)` on `A` is continuous, so H₀ eigenvalues are not provably integer multiples of a single quantum ε₀
-   = help: declare the coupling as `positive integer` (assumption A3), or use epCUT (planned for Phase 2)
+   |               ^^^^^^^^^ term `A` has coupling `J (continuous real)` without a certified integer weight
+   | [T-Pcut] coupling `J (continuous real)` on `A` needs an integer weight in the chosen energy units
+   = help: declare the coupling as `positive integer` (assumption A3), or use SW with numeric level spacings
 ```
 
 Alternatively, the exact same Hamiltonian can be expressed via high-level combinators (`examples/toric_gauge_combinators.weyl`), letting the type checker synthesize the topological order and boundary condensates automatically:
@@ -154,7 +154,7 @@ Weyl v0.1 rests on seven engineering assumptions:
 
 | ID | Assumption | Scope |
 | --- | --- | --- |
-| **A1** | Rust Edition 2024; MSRV tracks latest stable minus two releases | All 19 crates |
+| **A1** | Rust Edition 2024; MSRV tracks latest stable minus two releases | All 21 crates |
 | **A2** | Degrees of freedom are qubits, fermions, bosons, Majorana modes, spin-$S$ and $\mathbb{Z}_N$ parafermions; topological orders include quantum doubles $D(G)$ of finite groups | Type system, canonicalizer |
 | **A3** | pCUT needs a common energy quantum, which any commensurable couplings provide; `T-Pcut` accepts only integer couplings, so Stage B takes $J \in \{1, 2\}$ | Target scope & `E0412` |
 | **A4** | Coefficient field is $\mathbb{Q}$ or $\mathbb{Q}(\lambda_1,\dots,\lambda_k)$, computed over 63-bit primes and reconstructed under an a priori bound or exact back-substitution | CAS, `weyl-num`, oracles |

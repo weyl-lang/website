@@ -38,7 +38,7 @@
       "patterns": [
         {
           "name": "keyword.control.weyl",
-          "match": "\\b(model|units|given|define|claim|check|require|expand|solve|estimate|compare|theorem|for|all|with|at|in|of|around|to|from|by|and|or|where|otherwise|using|through|prove|automatically|within|falsify|such|that|modulo|on|as|every|conserved|equals|total|order|sector|the)\\b"
+          "match": "\\b(model|units|given|define|claim|check|require|expand|solve|estimate|compare|theorem|theory|rule|transform|derive|realize|for|all|with|at|in|of|around|to|from|by|and|or|where|otherwise|using|through|prove|automatically|within|falsify|such|that|modulo|on|as|every|conserved|equals|total|order|sector|the)\\b"
         }
       ]
     },
@@ -46,7 +46,7 @@
       "patterns": [
         {
           "name": "entity.name.function.weyl",
-          "match": "dlog-Padé|\\b(gauge|condense|condenses|dual|stack|couple|pCUT|Hermitian|Hamiltonian|local|unitary|projector|representation|commute|subgroups|Lagrangian|algebra|topological|boundary|paramagnet|qubit|positive|integer|small|parameter|finite|group|subgroup|unknown)\\b"
+          "match": "dlog-Padé|\\b(gauge|condense|condenses|conserves|dual|stack|couple|pCUT|Hermitian|Hamiltonian|local|unitary|projector|representation|commute|subgroups|Lagrangian|algebra|topological|boundary|paramagnet|qubit|positive|integer|small|parameter|finite|group|subgroup|unknown)\\b"
         }
       ]
     },
@@ -54,7 +54,7 @@
       "patterns": [
         {
           "name": "keyword.operator.weyl",
-          "match": "[≔∏Σ∂Λ⊠∈∋∉⟨⟩†₊₋⁻¹²³⁴⁵⁶⁷⁸⁹⁰ˣᶻ↦↔]|\\bO\\([^)]+\\)"
+          "match": "[≔⇝↭⇒⨟∏Σ∂Λ⊠∈∋∉⟨⟩†₊₋⁻¹²³⁴⁵⁶⁷⁸⁹⁰ˣᶻ↦↔]|\\bO\\([^)]+\\)"
         }
       ]
     },

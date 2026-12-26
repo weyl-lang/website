@@ -40,7 +40,7 @@ Weyl v0.1 以**$\mathbb{Z}_2$ toric code 的 rough–smooth 柱面边界相变**
 
 ## 工具链快速上手：`weylc` CLI
 
-Weyl 工作区有 19 个 Rust crate，只产出一个可执行文件 `weylc`。它内置完整的启发式调度器，在没有 LLM 连接时也能离线跑通所有编译与验证流程：
+Weyl 工作区有 21 个 Rust crate，只产出一个可执行文件 `weylc`。它内置完整的启发式调度器，在没有 LLM 连接时也能离线跑通所有编译与验证流程：
 
 ```bash
 # 1. 解析、展开并执行全部静态物理检查
@@ -127,9 +127,9 @@ error[E0412]: pCUT requires a provably equidistant unperturbed spectrum
   --> examples/toric_boundary.weyl:17:15
    |
 17 | define H₀ ≔ − J Σ_v A_v − J Σ_p B_p − Σ_i P_i
-   |               ^^^^^^^^^ term `A` carries non-integer coupling `J (continuous real)`; no common energy quantum exists
-   | [T-Pcut] coupling `J (continuous real)` on `A` is continuous, so H₀ eigenvalues are not provably integer multiples of a single quantum ε₀
-   = help: declare the coupling as `positive integer` (assumption A3), or use epCUT (planned for Phase 2)
+   |               ^^^^^^^^^ term `A` has coupling `J (continuous real)` without a certified integer weight
+   | [T-Pcut] coupling `J (continuous real)` on `A` needs an integer weight in the chosen energy units
+   = help: declare the coupling as `positive integer` (assumption A3), or use SW with numeric level spacings
 ```
 
 同一模型也可以用高层组合子优雅地写出（`examples/toric_gauge_combinators.weyl`），无需手工定义 $A_v, B_p, P_i$：
@@ -152,7 +152,7 @@ Weyl v0.1 基于七条工程假设：
 
 | 编号 | 工程假设 | 影响范围 |
 | --- | --- | --- |
-| **A1** | Rust Edition 2024，MSRV 跟随最新 stable 减两个版本 | 全部 19 个 crate |
+| **A1** | Rust Edition 2024，MSRV 跟随最新 stable 减两个版本 | 全部 21 个 crate |
 | **A2** | 自由度为量子比特、费米子、玻色子、Majorana 模、自旋 $S$ 与 $\mathbb{Z}_N$ 仲费米子；拓扑序包括有限群的量子双 $D(G)$ | 类型系统、正规化 |
 | **A3** | pCUT 需要公共能量量子，任何可公度的耦合都满足；`T-Pcut` 只接受整数耦合，故 Stage B 取 $J \in \{1, 2\}$ | 靶点范围与前置检查 `E0412` |
 | **A4** | 系数域为 $\mathbb{Q}$ 或 $\mathbb{Q}(\lambda_1,\dots,\lambda_k)$，内核在 63 位素数域上计算，依先验界或精确回代重建 | CAS、有限域重建、裁判 |

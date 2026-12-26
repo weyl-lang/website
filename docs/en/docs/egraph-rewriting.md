@@ -96,38 +96,18 @@ Once saturation finishes, `egg::Extractor` recursively selects the minimum-cost 
 
 | Lowering Target | Primary Cost Objective | Physical / Computational Payoff |
 | :--- | :--- | :--- |
-| **SIR $\to$ KIR (Perturbation)** | $\text{cost}(w) = (|\mathrm{supp}(w)|,\ \text{phase\_depth},\ \text{lex\_rank})$ | Minimizes operator support width and template count, shrinking pCUT cluster enumeration |
+| **SIR $\to$ KIR (Perturbation)** | $\text{cost}(w) = (\text{nonzero},\ \text{unevaluated},\ \text{length},\ \text{word},\ \text{phase})$ | Minimizes operator support width and template count, shrinking pCUT cluster enumeration |
 | **SIR $\to$ TIR (Tensor Network)** | $\text{cost}(e) = \sum_{\text{contract}} \text{FLOPs}(e) + \lambda \cdot \max \chi_{\text{rank}}$ | Jointly optimizes contraction order, intermediate rank, and bond dimension $\chi$ |
 | **String-Diagram SIR $\to$ Lean 4** | Minimum non-trivial rewrite steps | Shortens exported `MonoidalCategory` equality chains |
 
-Below is the SIR $\to$ KIR support-minimizing `CostFunction`: its lexicographic tuple minimizes operator factor count first (directly shrinking cluster length), phase nesting depth second, and breaks ties deterministically:
+The SIR $\to$ KIR cost is a lexicographic tuple: zero terms come first, then terms with fewer unevaluated adjoints and brackets, then shorter words. The word and its phase break ties deterministically:
 
 ```rust
-struct NormalFormCost;
-
-impl CostFunction<ENode> for NormalFormCost {
-    type Cost = (usize, usize, usize); // (factor_count, phase_depth, tie_breaker)
-
-    fn cost<C>(&mut self, enode: &ENode, mut costs: C) -> Self::Cost
-    where
-        C: FnMut(Id) -> Self::Cost,
-    {
-        match enode {
-            ENode::Factor(_) => (1, 0, 1),
-            ENode::Word(children) => {
-                let (mut f, mut p, mut t) = (0, 0, 1);
-                for &id in children.iter() {
-                    let (cf, cp, ct) = costs(id);
-                    f += cf; p += cp; t += ct;
-                }
-                (f, p, t)
-            }
-            ENode::I1(c) | ENode::I2(c) | ENode::I3(c) => {
-                let (cf, cp, ct) = costs(*c);
-                (cf, cp + 1, ct + 1)
-            }
-        }
-    }
+// crates/weyl-egraph/src/egraph.rs
+impl CostFunction<ENode> for WordCost {
+    // (nonzero, unevaluated adjoints and brackets, length, word, quarter turns)
+    type Cost = (bool, usize, usize, Vec<Factor>, u8);
+    // …
 }
 ```
 

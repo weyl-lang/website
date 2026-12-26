@@ -230,7 +230,7 @@ error[E0360]: claimed algebra {1, f} is not a valid condensable algebra of D(ℤ
 
 ## 内部数据结构与静态检查复杂度
 
-在 `weyl-topo` 与 `weyl-types` 内部，拓扑序与精化谓词存为不可变驻留结构，其全部检查代价均与符号格点尺寸 $(L, W)$ 无关：
+在 `weyl-topo` 与 `weyl-types` 内部，拓扑序与精化谓词存为不可变驻留结构，其全部检查代价均与符号格点尺寸 $(L, W)$ 无关。示意如下（并非源码中的类型名）：
 
 ```rust
 pub struct PreMetricGroup {

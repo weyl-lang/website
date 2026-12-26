@@ -244,10 +244,10 @@ $$\frac{\partial \mathbf{m}}{\partial t} = -\gamma\, \mathbf{m} \times \mathbf{H
 
 其中有效场 $\mathbf{H}_{\text{eff}} = -\frac{1}{\mu_0 M_s} \frac{\delta E[\mathbf{m}]}{\delta \mathbf{m}}$ 由交换能、DMI 与各向异性泛函变分导出，自旋漂移速度 $\mathbf{u} = \frac{g \mu_B P}{2 e M_s}\mathbf{j}_e$，$\alpha$ 为 Gilbert 阻尼，$\beta$ 为非绝热力矩参数。
 
-在 Weyl 编译器中，宏观能量泛函与微观自旋哈密顿量共享同一套前端验证流水线，并沿 `HIR → SIR → KIR → TIR` 四层 IR 逐级下沉。前端在 HIR 与 SIR 层对 $E[\mathbf{m}]$ 执行符号变分以求得有效场 $\mathbf{H}_{\text{eff}}$，并静态验证 $\|\mathbf{m}\|^2 = 1$ 的保范性（$\mathbf{m} \cdot \partial_t \mathbf{m} = 0$）；随后经由 TIR 将验证后的格点模板与 RK4 或隐式中点积分核下沉为 MLIR `linalg`/`vector` 方言，编译为 SIMD 原生动态库。针对小尺寸量子自旋团簇，还可通过 `compare` 将 HP 磁振子谱或有效低能模型与独立的精确对角化（ED）裁判逐能级比对，其间产生的浮点误差仅作裁判判据，永不回流符号结果。
+在 Weyl 编译器中，宏观能量泛函与微观自旋哈密顿量共享同一套前端验证流水线，并沿 `HIR → SIR → KIR → TIR` 四层 IR 逐级下沉。前端在 HIR 与 SIR 层对 $E[\mathbf{m}]$ 执行符号变分以求得有效场 $\mathbf{H}_{\text{eff}}$，并静态验证 $\|\mathbf{m}\|^2 = 1$ 的保范性（$\mathbf{m} \cdot \partial_t \mathbf{m} = 0$）；随后经由 TIR 将验证后的格点模板与 RK4 或隐式中点积分核下沉为 TIR 数值内核。针对小尺寸量子自旋团簇，还可通过 `compare` 将 HP 磁振子谱或有效低能模型与独立的精确对角化（ED）裁判逐能级比对，其间产生的浮点误差仅作裁判判据，永不回流符号结果。
 
 ```rust
-// Weyl TIR 下沉至 MLIR/LLVM AOT 的微磁学 RK4 右端核示意（由 weylc 自动生成）
+// 微磁学 LLGS 右端核示意
 pub unsafe extern "C" fn llgs_rhs_kernel(
     m: *const [f64; 3],
     h_eff: *const [f64; 3],

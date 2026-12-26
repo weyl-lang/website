@@ -34,7 +34,7 @@ Inputs share a session budget. After switching files with `weyl.workspace`, insp
 
 In addition, there are proof tools—`lean_goal_state`, `lean_apply_tactic`, `lean_search_lemma`, and `lean_check`—which are logged as `lean.tool` actions. The Lean kernel decides whether a proof holds, while sharing the same budget, logging, and replay machinery as scheduling actions.
 
-Which passes a session exposes depends on the input type and enabled compilation features. A `.weyl` program exposes pCUT, cluster evaluation, dlog-Padé, free-fermion, ED, SW expansion/observables/spectrum oracles, and gating nodes; IBP inputs expose `ibp.reduce` and `ibp.optimize`; TIR kernel arrays expose `aot.optimize`; neural workloads expose `neural.evaluate`. Every pass in a plan must be a node that exists in the current graph (with MLIR enabled, `aot.optimize` is handled as a special terminal step), and the same node cannot appear twice in one plan.
+The passes a session exposes depend on the active `.weyl` program: pCUT, cluster evaluation, dlog-Padé, free-fermion, ED, SW expansion/observables/spectrum oracles, and gating nodes. Every pass in a plan must be a node of the current graph, and the same node cannot appear twice in one plan.
 
 Note that for `.weyl` derivation graphs, entries in a `schedule.submit` plan are parameter overrides rather than "run only the listed nodes." The entire derivation graph still executes in topological order, with unlisted nodes (such as `oracle.ed`) using the default parameters from the source program. Integration tests explicitly cover this constraint: a plan can change `cluster.eval`'s order, prime count, sharding strategy, and memory cap, but it cannot make the kernel accept a $\Delta n$ selection rule or `energy_quantum` parameter inconsistent with the model.
 
@@ -44,17 +44,11 @@ Note that for `.weyl` derivation graphs, entries in a `schedule.submit` plan are
 
 Rejections happen before execution—the compiler never runs an action first and bills it afterward. Once an action finishes, `record` charges actual wall-clock and process CPU time (falling back conservatively to core count times wall-clock time when process CPU time is unavailable), writes the entry to the log, and increments the action counter. The LLM can call `weyl.budget.status` at any point to inspect remaining headroom and decide whether to lower the expansion order or shrink the ED size, rather than waiting for the entire run to fail on a limit.
 
-## Four Classes of Optimization Tasks
+## Derivation Scheduling
 
-All four classes of optimization tasks share the `weyl.action/v1` outer envelope with fields `schema`, `kind`, `graph`, `targets`, `plan`, `rationale`, and `budget`.
+Every action uses the `weyl.action/v1` outer envelope with fields `schema`, `kind`, `graph`, `targets`, `plan`, `rationale`, and `budget`.
 
-The first class is derivation scheduling. For `.weyl` models, the scheduler selects targets and tunes expansion-order pacing, `cluster.eval` settings (`order`, `alt_order`, `primes`, `shard`, `threads`), and oracle parameters such as `size_l` and ray configurations. Every parameter is validated key-by-key against its pass's JSON Schema and deserialized into a strongly typed struct; unknown keys, wrong types, or out-of-range enum values are rejected outright. A plan may ask for larger rings, more primes, or more aggressive sharding, but whether the result passes is still decided by the free-fermion or ED oracle, and any unspecified parameter falls back to the graph's defaults.
-
-The second class is IBP pivot optimization. `ibp.optimize` accepts 1 to 32 candidate pivot plans, an objective (`operations`, `fill`, or `coefficient_bits`), and a total operation budget. The kernel runs each candidate in turn, records its measured cost, and selects the lowest-cost plan within budget. Failed candidates are still billed for their allocated operation quota so that infeasible plans cannot be used to dodge accounting.
-
-The third class is native compiler plan search. With the `mlir` feature enabled, `aot.optimize` takes candidate compilation options, an explicit numerical benchmark workload, an optimization objective (execution time, compile time, artifact size, or kernel memory), repetition counts, and resource caps, then measures compile and execution times in a supervised worker process to pick the best plan. The LLM supplies only candidate options and benchmark workloads; valid code transformations remain under the compiler's control. The winning plan is recorded in both the result and the replay log, so subsequent replays recompile directly using the chosen plan without repeating the timing search that depends on live machine load.
-
-The fourth class is neural estimation and gating. In `neural.evaluate`, both the runtime policy and confidence gates are fixed in the session input; the LLM can only adjust the submission order of configuration indices to evaluate. Results that pass gating retain their epistemic provenance tags, while rejections and fallbacks follow the fixed policy.
+For `.weyl` models, the scheduler selects targets and tunes expansion-order pacing, `cluster.eval` settings (`order`, `alt_order`, `primes`, `shard`, `threads`), and oracle parameters such as `size_l` and ray configurations. Every parameter is validated key-by-key against its pass's JSON Schema and deserialized into a strongly typed struct; unknown keys, wrong types, or out-of-range enum values are rejected outright. A plan may ask for larger rings, more primes, or more aggressive sharding, but whether the result passes is still decided by the free-fermion or ED oracle, and any unspecified parameter falls back to the graph's defaults.
 
 ## Deterministic Telemetry Feedback
 

@@ -92,10 +92,10 @@ Besides finite-group ribbon identities, `weyl-lean` checks string-diagram chains
 
 ### String-Diagram Chains
 
-Implemented across `weylc diagram`, `weyl-egraph::diagram`, and `weyl-lean::diagram`, a theory of string diagrams consists of a signature (objects and generators), rewrite rules, statements, and interpretations. A diagram is stored in layers, each representing a node between wires, with its open hypergraph maintained as a derived view. Only two kinds of step exist: exchanging two layers whose nodes share no wire, and replacing an occurrence of one side of a rule by the other. For a braided signature, the braiding laws (cancellation, naturality in every generator and crossing—and hence Yang–Baxter) are generated as rules. A proof is a list of steps, found automatically or proposed from outside, and always replayed. Every goal that survives the model checks reports the strategy used. Repeated applications of one binary generator are re-bracketed directly, by exchanges and any permitted associativity equation in either orientation; every other goal goes to e-graph search, guided by layer displacement or strand diameter. `--egraph` forces e-graph search. Each step exports as three `calc` lines in Mathlib's `MonoidalCategory` / `BraidedCategory`—regroup with `monoidal`, rewrite with the hypothesis, `whisker_exchange`, or a naturality lemma, and flatten with `monoidal`—and Lean's kernel checks the chain.
+Implemented across `weylc diagram`, `weyl-egraph::diagram`, and `weyl-lean::diagram`, a theory of string diagrams consists of a signature (objects and generators), rewrite rules, statements, and interpretations. A diagram is stored in layers, each representing a node between wires, with its open hypergraph maintained as a derived view. Only two kinds of step exist: exchanging two layers whose nodes share no wire, and replacing an occurrence of one side of a rule by the other. For a braided signature, the braiding laws (cancellation, naturality in every generator and crossing—and hence Yang–Baxter) are generated as rules. A proof is a list of steps, found automatically or proposed from outside, and always replayed. Every goal that survives the model checks reports the strategy used. Repeated applications of one binary generator are re-bracketed directly, by exchanges and any permitted associativity equation in either orientation; every other goal goes to e-graph search, guided by layer displacement or strand diameter. Each step exports as three `calc` lines in Mathlib's `MonoidalCategory` / `BraidedCategory`—regroup with `monoidal`, rewrite with the hypothesis, `whisker_exchange`, or a naturality lemma, and flatten with `monoidal`—and Lean's kernel checks the chain.
 
 ```text
-$ weylc diagram examples/lagrangian_algebra.wdiag --lean
+$ weylc diagram examples/lagrangian_algebra.wdiag
 instance electric: a model (every rule holds exactly)
 instance fermionic: NOT a model, it violates comm; not used
 theorem inner_swap: PROVED for every braided monoidal category: 3 step(s) using assoc, comm,
@@ -180,7 +180,7 @@ Run the full pipeline or inspect built-in theorems (`modular_relations`, `ssb_bo
 weylc theorem
 
 # Prove ssb_boundary with the portfolio policy and log traces
-weylc theorem ssb_boundary --policy portfolio --trace-dir target/lean-traces
+weylc theorem ssb_boundary --policy portfolio --log-dir target/lean-traces
 
 # Counterexample check: refuted immediately on Z₂ / S₃ in Stage 1 without launching Lean
 weylc theorem boundary_is_the_vacuum

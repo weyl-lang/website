@@ -96,38 +96,18 @@ weylc run examples/toric_boundary.weyl --rule-priority rules.json
 
 | 下游目标 | 代价函数主指标 | 物理与计算收益 |
 | :--- | :--- | :--- |
-| **SIR $\to$ KIR（微扰展开）** | $\text{cost}(w) = (|\mathrm{supp}(w)|,\ \text{phase\_depth},\ \text{lex\_rank})$ | 最小化算符支撑宽度与模板数量，直接缩减 pCUT 连通团簇的最大枚举长度 |
+| **SIR $\to$ KIR（微扰展开）** | $\text{cost}(w) = (\text{nonzero},\ \text{unevaluated},\ \text{length},\ \text{word},\ \text{phase})$ | 最小化算符支撑宽度与模板数量，直接缩减 pCUT 连通团簇的最大枚举长度 |
 | **SIR $\to$ TIR（张量网络）** | $\text{cost}(e) = \sum_{\text{contract}} \text{FLOPs}(e) + \lambda \cdot \max \chi_{\text{rank}}$ | 联合优化收缩次序、中间张量秩与键维 $\chi$，避免局部贪心导致的内存尖峰 |
 | **弦图 SIR $\to$ Lean 4** | 最小非平凡重写步数 | 缩短导出到 Mathlib `MonoidalCategory` 的等式证明链长度 |
 
-以下展示了 SIR $\to$ KIR 支撑最小化代价函数的核心实现：通过字典序元组优先压缩算符支撑长度（避免产生不必要的长程团簇），其次最小化嵌套相位深度，最后以确定性词序打破平局：
+SIR $\to$ KIR 的代价是字典序元组：零项最优先，其次是未求值的共轭与括号较少的项，再次是较短的字；最后由字本身与相位确定性地打破平局：
 
 ```rust
-struct NormalFormCost;
-
-impl CostFunction<ENode> for NormalFormCost {
-    type Cost = (usize, usize, usize); // (factor_count, phase_depth, tie_breaker)
-
-    fn cost<C>(&mut self, enode: &ENode, mut costs: C) -> Self::Cost
-    where
-        C: FnMut(Id) -> Self::Cost,
-    {
-        match enode {
-            ENode::Factor(_) => (1, 0, 1),
-            ENode::Word(children) => {
-                let (mut f, mut p, mut t) = (0, 0, 1);
-                for &id in children.iter() {
-                    let (cf, cp, ct) = costs(id);
-                    f += cf; p += cp; t += ct;
-                }
-                (f, p, t)
-            }
-            ENode::I1(c) | ENode::I2(c) | ENode::I3(c) => {
-                let (cf, cp, ct) = costs(*c);
-                (cf, cp + 1, ct + 1)
-            }
-        }
-    }
+// crates/weyl-egraph/src/egraph.rs
+impl CostFunction<ENode> for WordCost {
+    // (nonzero, unevaluated adjoints and brackets, length, word, quarter turns)
+    type Cost = (bool, usize, usize, Vec<Factor>, u8);
+    // …
 }
 ```
 

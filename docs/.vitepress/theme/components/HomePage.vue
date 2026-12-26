@@ -42,12 +42,12 @@ const highlights = [
         link: '/docs/topological-order',
       },
       {
-        title: { zh: '精确正规序与 IBP 约化', en: 'Exact normal ordering and IBP' },
+        title: { zh: '精确正规序', en: 'Exact normal ordering' },
         desc: {
-          zh: '费米子、玻色子、自旋与 ℤ_N 仲费米子在分圆域 ℚ(ζ) 上精确正规序；费曼积分的 Laporta 方程组在 ℚ 上精确消元，结果标注为 Exact。',
-          en: 'Fermions, bosons, spins and ℤ_N parafermions are normal-ordered exactly over the cyclotomic field ℚ(ζ); Laporta systems for Feynman integrals are eliminated exactly over ℚ and tagged Exact.',
+          zh: '费米子、玻色子、自旋与 ℤ_N 仲费米子在分圆域 ℚ(ζ) 上精确正规序，结果标注为 Exact。',
+          en: 'Fermions, bosons, spins and ℤ_N parafermions are normal-ordered exactly over the cyclotomic field ℚ(ζ) and tagged Exact.',
         },
-        link: '/docs/bootstrap-ibp',
+        link: '/docs/symbolic-cas',
       },
     ],
   },
@@ -87,12 +87,12 @@ const highlights = [
         link: '/docs/lean-proving',
       },
       {
-        title: { zh: 'CPU 与 GPU 计算', en: 'CPU and GPU execution' },
+        title: { zh: 'Core 推导与 SymTFT', en: 'Core derivations and SymTFT' },
         desc: {
-          zh: 'CPU 内核可用 Cranelift 即时编译或 MLIR 提前编译。GPU 计算可用 wgpu，张量收缩还可通过 TileLang 编译到 CUDA 或 ROCm。',
-          en: 'Compile CPU kernels with Cranelift JIT or MLIR AOT. GPU workloads use wgpu, and TileLang can compile tensor contractions for CUDA or ROCm.',
+          zh: '用 theory、rule、derive 书写弦图演算，用 transform、realize 表达凝聚、对偶与格点实现。推导轨迹交 Lean 复核。',
+          en: 'Write diagram calculi with theory, rule and derive; state condensations, dualities and lattice realizations with transform and realize. Lean rechecks the traces.',
         },
-        link: '/docs/llvm-cranelift',
+        link: '/docs/surface-syntax',
       },
     ],
   },

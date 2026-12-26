@@ -92,10 +92,10 @@ pub enum TheoremStatus {
 
 ### 弦图推导链
 
-弦图推导链由 `weylc diagram`、`weyl-egraph::diagram` 与 `weyl-lean::diagram` 协同完成。一个弦图理论由签名（对象、生成元）、规则、命题与解释组成。弦图按层存储，每层是夹在若干条线之间的一个节点；开超图是由它导出的视图。允许的步骤只有两种：交换两个不共线的相邻层，或把规则一侧的一次出现替换为另一侧。对辫结签名，辫结自身的定律（相消、对每个生成元与每个交叉的自然性——由此得到 Yang–Baxter 方程）会作为规则自动生成。证明就是步骤序列，可自动找到，也可由外部提议，但一律重放检查。通过模型检验的每个目标都会报告所用策略：同一二元生成元的重复作用直接重新加括号，使用交换以及任一方向上允许的结合律；其他目标交给 e-graph 搜索，以层位移或线直径引导。`--egraph` 强制使用 e-graph 搜索。每一步导出为 Mathlib `MonoidalCategory` / `BraidedCategory` 中的三行 `calc`——用 `monoidal` 重组、用假设 / `whisker_exchange` / 自然性引理改写、再用 `monoidal` 展平——整条链由 Lean 内核复核。
+弦图推导链由 `weylc diagram`、`weyl-egraph::diagram` 与 `weyl-lean::diagram` 协同完成。一个弦图理论由签名（对象、生成元）、规则、命题与解释组成。弦图按层存储，每层是夹在若干条线之间的一个节点；开超图是由它导出的视图。允许的步骤只有两种：交换两个不共线的相邻层，或把规则一侧的一次出现替换为另一侧。对辫结签名，辫结自身的定律（相消、对每个生成元与每个交叉的自然性——由此得到 Yang–Baxter 方程）会作为规则自动生成。证明就是步骤序列，可自动找到，也可由外部提议，但一律重放检查。通过模型检验的每个目标都会报告所用策略：同一二元生成元的重复作用直接重新加括号，使用交换以及任一方向上允许的结合律；其他目标交给 e-graph 搜索，以层位移或线直径引导。每一步导出为 Mathlib `MonoidalCategory` / `BraidedCategory` 中的三行 `calc`——用 `monoidal` 重组、用假设 / `whisker_exchange` / 自然性引理改写、再用 `monoidal` 展平——整条链由 Lean 内核复核。
 
 ```text
-$ weylc diagram examples/lagrangian_algebra.wdiag --lean
+$ weylc diagram examples/lagrangian_algebra.wdiag
 instance electric: a model (every rule holds exactly)
 instance fermionic: NOT a model, it violates comm; not used
 theorem inner_swap: PROVED for every braided monoidal category: 3 step(s) using assoc, comm,
@@ -180,7 +180,7 @@ theorem ssb_boundary_claim_0
 weylc theorem
 
 # 使用组合策略验证 ssb_boundary，并将搜索轨迹写入 JSONL
-weylc theorem ssb_boundary --policy portfolio --trace-dir target/lean-traces
+weylc theorem ssb_boundary --policy portfolio --log-dir target/lean-traces
 
 # 验证反例测试：在第 1 步即被 Z₂ / S₃ 精确证伪，不会启动 Lean
 weylc theorem boundary_is_the_vacuum

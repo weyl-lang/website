@@ -244,10 +244,10 @@ $$\frac{\partial \mathbf{m}}{\partial t} = -\gamma\, \mathbf{m} \times \mathbf{H
 
 where the effective field $\mathbf{H}_{\text{eff}} = -\frac{1}{\mu_0 M_s} \frac{\delta E[\mathbf{m}]}{\delta \mathbf{m}}$ is obtained variationally from the exchange, DMI, and anisotropy functional, $\mathbf{u} = \frac{g \mu_B P}{2 e M_s}\mathbf{j}_e$ is the spin-drift velocity, $\alpha$ is Gilbert damping, and $\beta$ is the non-adiabaticity parameter.
 
-Weyl lowers verified spintronic models through its four-layer IR (`HIR → SIR → KIR → TIR`). At the HIR and SIR layers, the compiler symbolically differentiates $E[\mathbf{m}]$ to derive $\mathbf{H}_{\text{eff}}$ and verifies norm preservation ($\mathbf{m} \cdot \partial_t \mathbf{m} = 0$). Validated stencil loops and RK4 or implicit-midpoint integrators then descend from TIR into MLIR `linalg`/`vector` dialects and compile via LLVM AOT into vectorized native libraries. Alongside this path, an isolated ED referee cross-checks small-cluster quantum spin dynamics and magnon dispersions via `compare ... with exact diagonalization`, while ensuring that floating-point referee data never leaks back into symbolic derivations.
+Weyl lowers verified spintronic models through its four-layer IR (`HIR → SIR → KIR → TIR`). At the HIR and SIR layers, the compiler symbolically differentiates $E[\mathbf{m}]$ to derive $\mathbf{H}_{\text{eff}}$ and verifies norm preservation ($\mathbf{m} \cdot \partial_t \mathbf{m} = 0$). Validated stencil loops and RK4 or implicit-midpoint integrators then descend to numerical TIR kernels. Alongside this path, an isolated ED referee cross-checks small-cluster quantum spin dynamics and magnon dispersions via `compare ... with exact diagonalization`, while ensuring that floating-point referee data never leaks back into symbolic derivations.
 
 ```rust
-// Vectorized LLGS RHS kernel lowered from Weyl TIR to MLIR/LLVM AOT
+// Illustrative LLGS RHS kernel
 pub unsafe extern "C" fn llgs_rhs_kernel(
     m: *const [f64; 3],
     h_eff: *const [f64; 3],

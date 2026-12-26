@@ -1,6 +1,6 @@
 ---
 title: 中间表示与 crate 结构
-description: weylc 的四层中间表示 HIR、SIR、KIR、TIR 各自存什么、何时下降到下一层，工作区 19 个 crate 的分层依赖，跨 crate 的主要 trait，以及与外部软件的对接方式。
+description: weylc 的四层中间表示 HIR、SIR、KIR、TIR 各自存什么、何时下降到下一层，工作区 21 个 crate 的分层依赖，跨 crate 的主要 trait，以及与外部软件的对接方式。
 group: 入门与语言基础
 subgroup: 编译器架构
 order: 4
@@ -111,9 +111,9 @@ pub enum TirKernel {
 
 `weyl-tir` 为每种内核提供参考求值器，`weyl-ffi` 把它们暴露给 C、Python 及外部数值求解器（[外部软件互操作](./interop-ecosystem#weyl-ffi)）。
 
-## 工作区的 19 个 crate
+## 工作区的 21 个 crate
 
-工作区有 19 个 crate，其中 `weylc` 同时提供库和可执行文件，其余为库。依赖只能从上层指向下层，`cargo xtask check-layers` 读取 `cargo metadata` 检查这一点；同层之间只允许少数明确列出的依赖（例如 `weyl-series → weyl-cas`）。
+工作区有 21 个 crate，其中 `weylc` 同时提供库和可执行文件，其余为库。依赖只能从上层指向下层，`cargo xtask check-layers` 读取 `cargo metadata` 检查这一点；同层之间只允许少数明确列出的依赖（例如 `weyl-series → weyl-cas`）。
 
 | 层 | Crate | 职责 |
 | --- | --- | --- |
@@ -125,11 +125,13 @@ pub enum TirKernel {
 | 2 | `weyl-types` | 类型检查、算符类型、误差标签、对称性 |
 | 2 | `weyl-rep` | 群作用、表示环与融合环、精确 SU(2) 重耦合、小群 |
 | 3 | `weyl-sir` | 类型化声明、单胞、晶格、符号模型与参数多项式 |
+| 3 | `weyl-core` | Core 演算：理论、重写规则、变换、推导、实现及其检查器 |
 | 3 | `weyl-models` | 精确模型读取器（规范、上同调、弦网、张量）与模序 |
 | 3 | `weyl-hir` | HIR 精化、物理类型检查、宏展开及 HIR → SIR 翻译 |
 | 4 | `weyl-cas` | KIR 项流、排序合并、外存溢写、有限域重建 |
 | 4 | `weyl-series` | pCUT、团簇展开、Schrieffer–Wolff、截断级数、dlog-Padé |
 | 4 | `weyl-egraph` | 基于 `egg` 的 SIR 等式饱和 |
+| 4 | `weyl-symtft` | 为 Core 声明计算凝聚、对偶、融合载体与反常拉回 |
 | 5 | `weyl-tir` | TIR 定义与参考求值器 |
 | 5 | `weyl-oracle` | 独立裁判：稳定子约化 ED、自由费米子精确解、残差拟合 |
 | 5 | `weyl-ffi` | C ABI、PyO3 与可选的外部库 |

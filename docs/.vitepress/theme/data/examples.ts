@@ -445,7 +445,7 @@ ok: \`examples/ribbon_boundary.weyl\` passed all static checks`,
   },
   {
     id: 'hubbard-sw',
-    filename: 'examples/hubbard_dimer_sw.weyl',
+    filename: 'hubbard_dimer_minimal.weyl',
     badge: { zh: 'Schrieffer–Wolff & 独立裁判', en: 'Schrieffer–Wolff & Independent Oracle' },
     title: {
       zh: 'Hubbard 二聚体的超交换：Schrieffer–Wolff 展开',
@@ -492,16 +492,16 @@ expand H_eff ≔ SW of H around H₀ to O(t⁵)
 
 compare H_eff with exact spectrum`,
     outputs: {
-      explain: `$ weylc explain examples/hubbard_dimer_sw.weyl
+      explain: `$ weylc explain hubbard_dimer_minimal.weyl
 U     : real number, exact
 t     : real number, exact
 H₀    : Hermitian operator, support {i}, exact
 V     : Hermitian operator, support {i, i@(1,0)}, exact
 H     : Hermitian operator, support {i, i@(1,0)}, exact
 H_eff : Hermitian operator, support {i, i@(1,0)}, + O(t^5)`,
-      check: `$ weylc check examples/hubbard_dimer_sw.weyl
-ok: \`examples/hubbard_dimer_sw.weyl\` passed all static checks`,
-      'run': `$ weylc run examples/hubbard_dimer_sw.weyl
+      check: `$ weylc check hubbard_dimer_minimal.weyl
+ok: \`hubbard_dimer_minimal.weyl\` passed all static checks`,
+      'run': `$ weylc run hubbard_dimer_minimal.weyl
 model: Hubbard dimer: superexchange by a Schrieffer-Wolff expansion
 sir: 0 term template(s), 3 derive node(s)
 fermion cluster: 4 mode(s), perturbation in (t)
@@ -514,7 +514,7 @@ verdict [oracle.sw_spectrum]: Pass`,
   },
   {
     id: 'altermagnet-selection',
-    filename: 'examples/altermagnet_selection.weyl',
+    filename: 'altermagnet_minimal.weyl',
     badge: { zh: '自旋群 & 选择定则', en: 'Spin Groups & Selection Rules' },
     title: {
       zh: 'd 波交错磁体：不可约表示、节线与响应张量的选择定则',
@@ -565,14 +565,14 @@ claim  σ_(xy) = 0
 claim  σ_xy = 0
 claim  σˢ_xx − σˢ_yy : allowed`,
     outputs: {
-      explain: `$ weylc explain examples/altermagnet_selection.weyl
+      explain: `$ weylc explain altermagnet_minimal.weyl
 t   : real number, exact
 t_J : real number, exact
 ε   : real number, exact
 J   : real number, exact
 Δ   : real number, exact`,
-      check: `$ weylc check examples/altermagnet_selection.weyl
-ok: \`examples/altermagnet_selection.weyl\` passed all static checks`,
+      check: `$ weylc check altermagnet_minimal.weyl
+ok: \`altermagnet_minimal.weyl\` passed all static checks`,
     },
   },
   {

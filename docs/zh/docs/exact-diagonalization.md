@@ -23,15 +23,16 @@ $$N = (2W + 2)L$$
 在约化后的哈密顿量 `Reduced` 中，所有与 $\tilde{X}$ 型翻转项对易的 $\tilde{Z}^w$ 字（如顶边 Wilson 环 $W_e^{\text{top}}$、全局宇称、$U(1)$ 荷等）构成 $\mathbb{F}_2^{n_{\text{eff}}}$ 上的线性约束。`weyl-oracle` 求解翻转掩码矩阵在 $\mathbb{F}_2$ 上的行简化零空间，将有效希尔伯特空间划分为仿射子空间，并仅用自由比特（`free` bits）紧凑编码基矢。在此基础上，单胞平移算符 $T$ 在固定对称扇区内表现为自由比特基矢的置换 $\pi$，将轨道按动量 $k \in \{0, \pi\}$（以及点群反射宇称）块对角化后，维数可再缩减近 $L$ 倍。
 
 ```rust
-// crates/weyl-oracle/src/ed.rs — 对称扇区与动量块数据结构
+// crates/weyl-oracle/src/ed.rs — 对称扇区
 pub struct Sector {
     pub nf: usize,                    // 自由比特数，扇区维数 = 2^nf
-    pub symmetries: Vec<u64>,         // F2 零空间基（每个向量拥有独立主元位）
-    pub free: Vec<u32>,               // 自由比特在 n_eff 中的位索引
-    pub pivots: Vec<(u32, u64, bool)>,// (主元位, 紧凑掩码, 本征值是否为 -1)
+    symmetries: Vec<u64>,             // F2 零空间基（每个向量拥有独立主元位）
+    free: Vec<u32>,                   // 自由比特在 n_eff 中的位索引
+    pivots: Vec<(u32, u64, bool)>,    // (主元位, 紧凑掩码, 本征值是否为 -1)
     pub symmetry_values: Vec<i8>,     // 各对称生成元在参考态上的本征值 (±1)
 }
 
+// crates/weyl-oracle/src/protocol.rs
 pub struct SectorReport {
     pub reference: Reference,               // Vacuum 或 Particle { template }
     pub momentum: Momentum,                 // k = 0 或 k = π

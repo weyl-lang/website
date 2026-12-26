@@ -212,7 +212,6 @@ export default defineConfig({
     },
     languages: [weylGrammar],
     languageAlias: {
-      mlir: 'c',
       terminal: 'shellsession',
     },
     config(md) {

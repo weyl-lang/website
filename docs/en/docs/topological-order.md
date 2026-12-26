@@ -252,7 +252,7 @@ For every pair of string operators annotated with anyon types (`e ↔ A_v = −1
 
 ## Internal Representation & Static Check Complexity
 
-Inside `weyl-topo` and `weyl-types`, topological orders and refinement predicates are stored as immutable interned structures whose verification cost is independent of the symbolic lattice dimensions $(L, W)$:
+Inside `weyl-topo` and `weyl-types`, topological orders and refinement predicates are stored as immutable interned structures whose verification cost is independent of the symbolic lattice dimensions $(L, W)$. Schematically (these are not the Rust type names):
 
 ```rust
 pub struct PreMetricGroup {

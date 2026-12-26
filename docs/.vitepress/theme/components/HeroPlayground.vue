@@ -93,12 +93,12 @@ expand H_eff ≔ pCUT of H around H₀ to O(x¹⁵)`,
     output: `$ weylc check toric_continuous_J.weyl
 
 error[E0412]: pCUT requires a provably equidistant unperturbed spectrum
-  --> toric_continuous_J.weyl:3:8
-   |  given  J : real number
-   |  excitation energies of H₀ are {2 (P_i), 2J (A_v), 2J (B_p)}:
-   |  J is a continuous symbol, so no common energy quantum exists for all J
-   = help: write \`given J : positive integer\` (assumption A3),
-           or use epCUT (planned for Phase 2)`,
+  --> toric_continuous_J.weyl:6:15
+   |
+ 6 | define H₀ ≔ − J Σ_v A_v − J Σ_p B_p − Σ_i P_i
+   |               ^^^^^^^^^ term \`A\` has coupling \`J (continuous real)\` without a certified integer weight
+   = help: declare the coupling as \`positive integer\` (assumption A3),
+           or use SW with numeric level spacings`,
   },
 }
 

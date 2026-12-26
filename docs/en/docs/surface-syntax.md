@@ -1,6 +1,6 @@
 ---
 title: Surface Syntax & Physics DSL
-description: Weyl surface syntax, the "types as physical rules" framework, 12 top-level declarations, Unicode/ASCII notation, and type-directed elaboration into HIR and λ_Weyl.
+description: Weyl surface syntax, the "types as physical rules" framework, 17 top-level declarations, Unicode/ASCII notation, and type-directed elaboration into HIR and λ_Weyl.
 group: Getting Started & Language
 subgroup: Surface Syntax
 order: 2
@@ -10,7 +10,7 @@ Weyl's surface syntax follows a single guiding principle: **source code should r
 
 ## Top-Level Declarations
 
-Every `.weyl` file is a sequence of top-level statements introduced by 12 English verbs. Phrase-shaped derivations (such as `pCUT of H around H₀ to O(x¹⁵)`) correspond to fixed, unambiguous grammar productions rather than free-form natural language.
+Every `.weyl` file is a sequence of top-level statements introduced by 17 English verbs. Phrase-shaped derivations (such as `pCUT of H around H₀ to O(x¹⁵)`) correspond to fixed, unambiguous grammar productions rather than free-form natural language.
 
 | Verb | Semantic Role | Representative Example |
 | --- | --- | --- |
@@ -22,10 +22,15 @@ Every `.weyl` file is a sequence of top-level statements introduced by 12 Englis
 | `check` | Triggers exact kernel verification on concrete finite instances | `check all claims for G = S₃, K ∈ subgroups(S₃)` |
 | `require` | Declares static/runtime error-gating thresholds and fallback clauses | `require uncertainty of x_c [at J = 1, κ₁ = 1/100] < 10⁻³ otherwise ...` |
 | `expand` | Requests a canonical perturbative expansion (pCUT / SW) in a sector | `expand H_eff ≔ pCUT of H around H₀ to O(x¹⁵)` |
-| `solve` | Solves algebraic consistency equations for unknown operator coefficients (exact Gröbner bases over $\mathbb{Q}(\zeta_n)$ in `weyl-num`) | `solve for a such that a a = a, S[a] = a modulo G` |
+| `solve` | Solves algebraic consistency equations for unknown operator coefficients (exact Gröbner bases over $\mathbb{Q}(\zeta_n)$ in `weyl-topo`) | `solve for a such that a a = a, S[a] = a modulo G` |
 | `estimate` | Extrapolates a truncated series, optionally at fixed parameters (output tagged Epistemic) | `estimate (x_c, zν) from Δ [at J = 1, κ₁ = 1/100] by dlog-Padé in x` |
 | `compare` | Invokes an independent analytical or numerical oracle | `compare H_eff with free fermions at κ₁ = κ₂ = 0` |
 | `theorem` | States a universally quantified theorem (falsify first, then Lean 4) | `theorem for all G, K : [A_v^K, T_l^K] = 0` |
+| `theory` | Declares objects, generators, relations and rules of a diagram calculus | `theory Fibonacci { … }` |
+| `rule` | States a rewrite rule with its error grade | `rule bubble : adj(v) ; v ⇝ scale(phi_inv, id(tau)) @ exact` |
+| `transform` | Relates two theories by a condensation or duality | `transform Condense_e : Z_Vec_Z2 → Bdy_Dirichlet = condense {1, e}` |
+| `derive` | Rewrites a term by a sequence of steps and records the trace | `derive derive_snake from … { … }` |
+| `realize` | Maps objects and generators into another theory or a lattice model | `realize KW_Map : Bdy_Dirichlet → Bdy_Neumann { … }` |
 
 Use `claim A : Hermitian` for self-adjointness and `claim H : Hamiltonian` for the physical conditions on a Hamiltonian. To check the interaction range as well, write `claim H : Hamiltonian, local`. For example, the fermion operator `c_1 + c†_1` is self-adjoint but has odd parity, so only the first claim holds. See [Type Theory](./type-theory).
 
@@ -154,6 +159,26 @@ claim  dual of (R + x S) under KW(∂Λ) = S + x R            -- Kramers–Wanni
 ```
 
 Combinator expansion is hygienic. The binders that an expansion introduces (such as the vertex variable in the Gauss-law terms of `gauge ℤ₂`) are picked to avoid every user-declared name (`v` becomes `v1` when `v` is taken). So `gauge ℤ₂ in (J · paramagnet on vertices(Λ)) with flux energy J` elaborates cleanly even in a file that declares `given v : real number`.
+
+### Core Derivations & SymTFT
+
+`theory`, `rule`, `transform`, `derive` and `realize` write string-diagram calculi and symmetry topological field theories directly. In a term, `;` composes and `*` is the tensor product:
+
+```weyl
+theory Fibonacci {
+    obj 1, tau
+    gen v : tau * tau → tau
+
+    rule bubble : adj(v) ; v ⇝ scale(phi_inv, id(tau)) @ exact
+
+    derive derive_double_bubble from (adj(v) ; v) ; (adj(v) ; v) {
+        saturate(bubble, limit = 16, nodes = 2000)
+        extract(min_size)
+    }
+}
+```
+
+`weylc run FILE --json` records every intermediate term, and Lean checks the diagram equalities under the declared rules. A condensation or duality that does not exist is reported as obstructed, and an obligation without a proof stays open. The full programs are `examples/core_fibonacci_derivation.weyl` and `examples/symtft_closed_loop.weyl`.
 
 ## Types as Physical Rules
 

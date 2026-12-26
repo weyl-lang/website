@@ -44,9 +44,9 @@ error[E0412]: pCUT requires a provably equidistant unperturbed spectrum
   --> examples/toric_boundary.weyl:17:15
    |
 17 | define H₀ ≔ − J Σ_v A_v − J Σ_p B_p − Σ_i P_i
-   |               ^^^^^^^^^ term `A` carries non-integer coupling `J (continuous real)`; no common energy quantum exists
-   | [T-Pcut] coupling `J (continuous real)` on `A` is continuous, so H₀ eigenvalues are not provably integer multiples of a single quantum ε₀
-   = help: declare the coupling as `positive integer` (assumption A3), or use epCUT (planned for Phase 2)
+   |               ^^^^^^^^^ term `A` has coupling `J (continuous real)` without a certified integer weight
+   | [T-Pcut] coupling `J (continuous real)` on `A` needs an integer weight in the chosen energy units
+   = help: declare the coupling as `positive integer` (assumption A3), or use SW with numeric level spacings
 ```
 
 ## `weyl-series` 中的流方程系数递归

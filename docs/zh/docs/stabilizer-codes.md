@@ -40,7 +40,7 @@ $$n = Q(s \oplus a,\, \ell \oplus u) - Q(s, \ell).$$
 
 当各稳定子相互独立且能量权重为 $w_j$ 时，简化为 $n = \sum_{j: a_j = 1}(1 - 2s_j)w_j$；当存在全局乘积关系（如 $\prod_i P_i = W_e^{\mathrm{bot}}$）时，KIR 从完整 $H_0$ 能量函数求值并筛选 $T_n$。
 
-在 `weyl-canonical` 与 `weyl-topo` 中，编译后的算符作用以紧凑的位打包 Rust 结构存储：
+在 `weyl-canonical` 与 `weyl-topo` 中，编译后的算符作用按位打包存储，示意如下：
 
 ```rust
 /// 规范稀疏 Pauli 字：每个 u32 编码 `(site << 2) | pauli_code`（X=1, Y=2, Z=3）

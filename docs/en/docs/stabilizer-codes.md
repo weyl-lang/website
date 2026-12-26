@@ -40,7 +40,7 @@ $$n = Q(s \oplus a,\, \ell \oplus u) - Q(s, \ell).$$
 
 When all $H_0$ terms are independent with weights $w_j$, this simplifies to $n = \sum_{j : a_j = 1} (1 - 2 s_j) w_j$; when product relations exist (like $\prod_i P_i = W_e^{\mathrm{bot}}$), KIR evaluates $Q$ from the full $H_0$ energy table.
 
-In `weyl-canonical` and `weyl-topo`, the compiled operator action is stored in compact bit-packed Rust structs:
+In `weyl-canonical` and `weyl-topo`, the compiled operator action is bit-packed. Schematically:
 
 ```rust
 /// Canonical sparse Pauli word: each u32 packs `(site << 2) | pauli_code` (X=1, Y=2, Z=3)

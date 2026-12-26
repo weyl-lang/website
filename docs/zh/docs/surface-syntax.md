@@ -1,6 +1,6 @@
 ---
 title: 表层语法与物理 DSL
-description: Weyl 表层语法、“类型即物理规则”体系、12 种顶层声明、Unicode/ASCII 记号规范，以及向 HIR 与核心演算 λ_Weyl 的类型引导精化。
+description: Weyl 表层语法、“类型即物理规则”体系、17 种顶层声明、Unicode/ASCII 记号规范，以及向 HIR 与核心演算 λ_Weyl 的类型引导精化。
 group: 入门与语言基础
 subgroup: 表层语法
 order: 2
@@ -10,7 +10,7 @@ Weyl 的表层语法遵循一条核心准则：**源码读起来应当像理论�
 
 ## 顶层声明体系
 
-`.weyl` 程序由 12 种英文动词开头的顶层声明构成。所有推导短语（如 `pCUT of H around H₀ to O(x¹⁵)`）都有唯一、严格的文法产生式，而非模糊的自然语言解析。
+`.weyl` 程序由 17 种英文动词开头的顶层声明构成。所有推导短语（如 `pCUT of H around H₀ to O(x¹⁵)`）都有唯一、严格的文法产生式，而非模糊的自然语言解析。
 
 | 顶层动词 | 语义角色 | 典型写法 |
 | --- | --- | --- |
@@ -22,10 +22,15 @@ Weyl 的表层语法遵循一条核心准则：**源码读起来应当像理论�
 | `check` | 在指定有限实例集合上触发确定性内核的精确检查 | `check all claims for G = S₃, K ∈ subgroups(S₃)` |
 | `require` | 声明截断阶数或认知不确定度的静态/运行时门控阈值 | `require uncertainty of x_c [at J = 1, κ₁ = 1/100] < 10⁻³ otherwise ...` |
 | `expand` | 声明正则微扰展开（pCUT / SW）的基态、阶数与扇区 | `expand H_eff ≔ pCUT of H around H₀ to O(x¹⁵)` |
-| `solve` | 从代数一致性方程反解未知算符系数（`weyl-num` 在 $\mathbb{Q}(\zeta_n)$ 上的精确 Gröbner 基） | `solve for a such that a a = a, S[a] = a modulo G` |
+| `solve` | 从代数一致性方程反解未知算符系数（`weyl-topo` 在 $\mathbb{Q}(\zeta_n)$ 上的精确 Gröbner 基） | `solve for a such that a a = a, S[a] = a modulo G` |
 | `estimate` | 对截断级数执行外推或定点切片估计（结果标记为 Epistemic） | `estimate (x_c, zν) from Δ [at J = 1, κ₁ = 1/100] by dlog-Padé in x` |
 | `compare` | 调度独立解析或数值裁判对展开结果进行隔离验证 | `compare H_eff with free fermions at κ₁ = κ₂ = 0` |
 | `theorem` | 声明带全称量词的数学命题，先反例预检再交 Lean 4 证明 | `theorem for all G, K : [A_v^K, T_l^K] = 0` |
+| `theory` | 声明弦图演算的对象、生成元、关系与规则 | `theory Fibonacci { … }` |
+| `rule` | 给出带误差等级的重写规则 | `rule bubble : adj(v) ; v ⇝ scale(phi_inv, id(tau)) @ exact` |
+| `transform` | 用凝聚或对偶联系两个理论 | `transform Condense_e : Z_Vec_Z2 → Bdy_Dirichlet = condense {1, e}` |
+| `derive` | 按步骤重写一个项并记录轨迹 | `derive derive_snake from … { … }` |
+| `realize` | 把对象与生成元映到另一理论或格点模型 | `realize KW_Map : Bdy_Dirichlet → Bdy_Neumann { … }` |
 
 用 `claim A : Hermitian` 检查自伴性，用 `claim H : Hamiltonian` 检查哈密顿量的物理条件。要同时检查作用范围，可写 `claim H : Hamiltonian, local`。例如，费米子算符 `c_1 + c†_1` 自伴但宇称为奇，因此只能通过这里的第一种声明。详见[类型系统](./type-theory)。
 
@@ -154,6 +159,26 @@ claim  dual of (R + x S) under KW(∂Λ) = S + x R            -- 边界 Kramers�
 ```
 
 组合子展开是卫生的：展开过程引入的绑定变量（例如 `gauge ℤ₂` 的 Gauss 律项中的顶点变量）会避开所有用户声明的名字（`v` 已被占用时改用 `v1`），因此即使文件中声明了 `given v : real number`，`gauge ℤ₂ in (J · paramagnet on vertices(Λ)) with flux energy J` 也能正常精化。
+
+### Core 推导与 SymTFT
+
+`theory`、`rule`、`transform`、`derive`、`realize` 直接书写弦图演算与对称拓扑场论。项中 `;` 表示复合，`*` 表示张量积：
+
+```weyl
+theory Fibonacci {
+    obj 1, tau
+    gen v : tau * tau → tau
+
+    rule bubble : adj(v) ; v ⇝ scale(phi_inv, id(tau)) @ exact
+
+    derive derive_double_bubble from (adj(v) ; v) ; (adj(v) ; v) {
+        saturate(bubble, limit = 16, nodes = 2000)
+        extract(min_size)
+    }
+}
+```
+
+`weylc run FILE --json` 记录每个中间项，Lean 在所声明的规则下检查弦图等式。不存在的凝聚或对偶报告为受阻（obstructed），没有证明的义务保持未决。完整程序见 `examples/core_fibonacci_derivation.weyl` 与 `examples/symtft_closed_loop.weyl`。
 
 ## 类型即物理规则
 

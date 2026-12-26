@@ -23,15 +23,16 @@ At $W = 2, L = 6$ ($N = 36$), a single real `f64` state vector already consumes 
 First, working directly from the raw HIR microscopic Hamiltonian, the oracle identifies all conserved star and bulk plaquette operators commuting with every perturbation term (for instance, $48$ deep stars and bulk $B_p$ at $L = 12, W = 2$). Using symplectic Gaussian elimination, it independently constructs a Clifford frame that eliminates these integrals of motion and leaves $n_{\text{eff}} \ll N$ effective qubits; off-diagonal star operators are never handled by naive bit-filtering in the raw computational basis. Next, in the reduced Hamiltonian `Reduced`, every $\tilde{Z}^w$ word commuting with all $\tilde{X}$-type bit-flip terms—such as the top Wilson loop $W_e^{\text{top}}$, parity, or $U(1)$ charge—defines a linear constraint over $\mathbb{F}_2^{n_{\text{eff}}}$, so `weyl-oracle` computes the row-reduced nullspace of the flip-mask matrix over $\mathbb{F}_2$ and splits the basis into affine subspaces indexed compactly by their `free` bits. Finally, because single-cell translation $T$ acts as a permutation $\pi$ of the sector's basis states, block-diagonalizing into momentum eigenstates $k \in \{0, \pi\}$ (and point-group parity sectors when present) cuts the active dimension by another factor of nearly $L$.
 
 ```rust
-// crates/weyl-oracle/src/ed.rs — Symmetry sector and diagnostic report types
+// crates/weyl-oracle/src/ed.rs — Symmetry sector
 pub struct Sector {
     pub nf: usize,                    // Number of free bits; sector dim = 2^nf
-    pub symmetries: Vec<u64>,         // F2 nullspace basis (each with a private pivot bit)
-    pub free: Vec<u32>,               // Bit positions of free bits in n_eff
-    pub pivots: Vec<(u32, u64, bool)>,// (pivot_bit, compact_mask, eigenvalue == -1)
+    symmetries: Vec<u64>,             // F2 nullspace basis (each with a private pivot bit)
+    free: Vec<u32>,                   // Bit positions of free bits in n_eff
+    pivots: Vec<(u32, u64, bool)>,    // (pivot_bit, compact_mask, eigenvalue == -1)
     pub symmetry_values: Vec<i8>,     // Eigenvalues (±1) on the unperturbed reference state
 }
 
+// crates/weyl-oracle/src/protocol.rs
 pub struct SectorReport {
     pub reference: Reference,               // Vacuum or Particle { template }
     pub momentum: Momentum,                 // k = 0 or k = π

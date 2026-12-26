@@ -1,6 +1,6 @@
 ---
 title: IRs and Crate Layout
-description: What weylc's four intermediate representations (HIR, SIR, KIR, TIR) hold and when each lowers to the next, how the 19 workspace crates are layered, the main cross-crate traits, and how Weyl talks to external software.
+description: What weylc's four intermediate representations (HIR, SIR, KIR, TIR) hold and when each lowers to the next, how the 21 workspace crates are layered, the main cross-crate traits, and how Weyl talks to external software.
 group: Getting Started & Language
 subgroup: Compiler Architecture
 order: 4
@@ -111,9 +111,9 @@ pub enum TirKernel {
 
 `weyl-tir` includes reference evaluators for every kind, and `weyl-ffi` exposes them to C, Python and external numerical solvers ([External Interop](./interop-ecosystem#weyl-ffi)).
 
-## The 19 workspace crates
+## The 21 workspace crates
 
-The workspace has 19 crates. `weylc` provides both a library and the executable; the rest are libraries. Dependencies may only point from a higher layer to a lower one. `cargo xtask check-layers` checks this from `cargo metadata`, and allows only a few explicitly listed edges within a layer (e.g. `weyl-series → weyl-cas`).
+The workspace has 21 crates. `weylc` provides both a library and the executable; the rest are libraries. Dependencies may only point from a higher layer to a lower one. `cargo xtask check-layers` checks this from `cargo metadata`, and allows only a few explicitly listed edges within a layer (e.g. `weyl-series → weyl-cas`).
 
 | Layer | Crate | Purpose |
 | --- | --- | --- |
@@ -125,11 +125,13 @@ The workspace has 19 crates. `weylc` provides both a library and the executable;
 | 2 | `weyl-types` | Type checking, operator types, error tags, symmetry |
 | 2 | `weyl-rep` | Group actions, representation and fusion rings, exact SU(2) recoupling, little groups |
 | 3 | `weyl-sir` | Typed declarations, unit cells, lattices, symbolic models and parameter polynomials |
+| 3 | `weyl-core` | Core calculus: theories, rewrite rules, transforms, derivations, realizations and their checker |
 | 3 | `weyl-models` | Exact model readers (gauge, cohomology, string-net, tensor) and modular orders |
 | 3 | `weyl-hir` | HIR elaboration, physical type checking, micro-expansion and HIR → SIR translation |
 | 4 | `weyl-cas` | KIR term streams, sort-merge, disk spill, finite-field reconstruction |
 | 4 | `weyl-series` | pCUT, cluster expansion, Schrieffer–Wolff, truncated series, dlog-Padé |
 | 4 | `weyl-egraph` | Equality saturation on SIR with `egg` |
+| 4 | `weyl-symtft` | Condensations, dualities, fusion carriers and anomaly pullback for Core declarations |
 | 5 | `weyl-tir` | TIR definitions and reference evaluators |
 | 5 | `weyl-oracle` | Independent oracles: stabilizer-reduced ED, exact free fermions, residual fits |
 | 5 | `weyl-ffi` | C ABI, PyO3, and optional foreign libraries |
