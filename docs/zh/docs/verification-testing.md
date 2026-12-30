@@ -155,6 +155,6 @@ proptest! {
 
 ## 持续集成与夜间任务
 
-构建工作流根据文件路径选择发生变动的 Cargo 包，启用全部特性运行这些包的测试。`lean/` 下的改动也会选中 `weyl-lean`，并触发 WeylLib 构建。
+**Build** 工作流按改动文件路径选择受影响的 Cargo 包并启用全部特性运行测试；当改动涉及 `Cargo.toml`、`Cargo.lock`、`DESIGN.md`、`examples/`、`lean/` 或 `.github/workflows/` 时，直接触发全工作区测试。涉及 `lean/`、`weyl-lean` 或 `weylc` 的改动还会重新构建 `WeylLib`。每次 PR 均通过 `cargo run -p xtask -- check-layers` 强制校验七层依赖 DAG、`weyl-oracle`（含普通与 dev 依赖）与 `weyl-cas`/`weyl-series`/`weyl-egraph`/`weyl-symtft` 的隔离、`weyl-mcp`/`weyl-hir` 与 `weyl-symtft`/`weyl-sir` 的独立性、`weyl_sir::hir` 的边界约束，以及 `weyl-topo` 的运行时隔离。
 
-夜间任务覆盖工作区物理测试、依赖安全审计、性能回归门控、Lean 库复核和解析器模糊测试。夜间任务还会重放环面码边界模型的 MCP 日志并导出[验证结果](./llm-pass)。
+**Nightly** 工作流每日在全工作区运行：依赖安全审计、A/B 性能回归门控（`cargo run -p xtask -- bench-gate --against HEAD~1`）、包含忽略用例在内的物理金标准测试、完整 `WeylLib` 复核以及解析器模糊测试。同时通过 `cargo run -p xtask -- nightly-replay <weylc> <program> <log>` 驱动录制 MCP 调度会话，并用 `weylc replay --evidence` 核验确定性离线重放与[验证结果](./llm-pass)。

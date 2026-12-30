@@ -17,7 +17,7 @@ The symbolic part of `weylc` does not use LLVM IR or MLIR. The reason is concret
 | KIR | Flat term streams: fixed header + prime-field coefficients + monomial bytes | `TermHeader`, `Stream<F>`, `KirOp` | Rational coefficients have been recovered by CRT; TIR is generated |
 | TIR | Numerical kernels with no symbolic content: mat-vec, affine maps, series tables | `TirKernel` | Evaluated by `weyl-tir` reference evaluators or exported through `weyl-ffi` |
 
-The oracle (`weyl-oracle`) does not go through SIR → KIR. It reads the original Hamiltonian from HIR, builds its own `TirKernel::MatVec` for exact diagonalization, and reports the result (`Verdict`, `OracleDiag`) to the Pass Manager. A bug in the expansion code therefore cannot appear on both the checked and the checking side.
+The oracle (`weyl-oracle`) is strictly isolated from the symbolic derivation passes (`weyl-cas`, `weyl-series`, `weyl-egraph`, `weyl-symtft`): Pauli exact diagonalization (`oracle.ed`) reads the direct HIR lowering and builds its own `TirKernel::MatVec`, quantum-double checks (`oracle.double`) consume shared `sir.cylinder` and finite-ring submissions, and `oracle.sw_spectrum` runs an independent finite-patch lattice SW assembly check. All verdicts flow back as typed `VerificationRecord` entries to the Pass Manager, so a bug in the expansion code cannot appear on both the checked and the checking side.
 
 ## HIR and SIR
 
@@ -113,30 +113,35 @@ pub enum TirKernel {
 
 ## The 21 workspace crates
 
-The workspace has 21 crates. `weylc` provides both a library and the executable; the rest are libraries. Dependencies may only point from a higher layer to a lower one. `cargo xtask check-layers` checks this from `cargo metadata`, and allows only a few explicitly listed edges within a layer (e.g. `weyl-series → weyl-cas`).
+The workspace has 21 compiler crates (plus `xtask`). `weylc` provides both a library and the sole executable; the rest are libraries. Dependencies may only point from a higher layer to a lower one, with only a few explicitly listed intra-layer edges (such as `weyl-series → weyl-cas` and `weyl-oracle → weyl-tir`). `cargo run -p xtask -- check-layers` verifies the seven-layer DAG from `cargo metadata` and additionally enforces isolation boundaries:
+
+- `weyl-oracle` (normal and dev dependencies) never depends on `weyl-cas`, `weyl-series`, `weyl-egraph`, or `weyl-symtft`.
+- `weyl-mcp` is independent of `weyl-hir`, and `weyl-symtft` is independent of `weyl-sir`.
+- `weyl_sir::hir` is confined to `weyl-sir`, `weyl-hir`, and `weyl-models`, and `weylc` never reads syntax trees (`SyntaxNode`, `SyntaxKind`, `SyntaxToken`).
+- Runtime dependencies of `weyl-series`, `weyl-oracle`, and `weyl-egraph` exclude `weyl-topo` (whose topological-order generators are accessed only by `weyl-models`, `weyl-symtft`, `weyl-lean`, and `weylc`).
 
 | Layer | Crate | Purpose |
 | --- | --- | --- |
-| 0 | `weyl-num` | Rationals, big integers, 63-bit prime fields, CRT, Wang reconstruction, double-double, cyclotomics |
-| 0 | `weyl-syntax` | Lexer, recursive-descent parser, lossless `rowan` syntax tree |
+| 0 | `weyl-num` | Rationals, big integers, 63-bit prime fields, CRT, Wang reconstruction, double-double, cyclotomics, univariate roots, shared Jacobi eigensolver |
+| 0 | `weyl-syntax` | Lexer, recursive-descent parser, lossless `rowan` syntax tree, formatter, diagnostics |
 | 1 | `weyl-canonical` | Graded-algebra normal forms: Pauli, fermion, boson, Majorana, spin-$S$, $\mathbb{Z}_N$ parafermion |
 | 1 | `weyl-group` | Finite groups, characters, point groups, abelian anyon data, stabilizer formalism |
-| 1 | `weyl-topo` | Quantum doubles $D(G)$, fusion categories, group cohomology, ribbon equations, tensor networks |
-| 2 | `weyl-types` | Type checking, operator types, error tags, symmetry |
+| 1 | `weyl-topo` | Quantum doubles $D(G)$, fusion categories, group cohomology, ribbon equations, tensor networks, Lean-free lift witness search (`weyl-topo::lift`) |
+| 2 | `weyl-types` | Type checking, operator types, error tags, symmetry, anomaly pullback, unified `VerificationRecord` |
 | 2 | `weyl-rep` | Group actions, representation and fusion rings, exact SU(2) recoupling, little groups |
-| 3 | `weyl-sir` | Typed declarations, unit cells, lattices, symbolic models and parameter polynomials |
+| 3 | `weyl-sir` | Typed declarations, unit cells, lattices, symbolic models (including `CylinderModel`), derivation plans, parameter polynomials |
 | 3 | `weyl-core` | Core calculus: theories, rewrite rules, transforms, derivations, realizations and their checker |
 | 3 | `weyl-models` | Exact model readers (gauge, cohomology, string-net, tensor) and modular orders |
 | 3 | `weyl-hir` | HIR elaboration, physical type checking, micro-expansion and HIR → SIR translation |
 | 4 | `weyl-cas` | KIR term streams, sort-merge, disk spill, finite-field reconstruction |
-| 4 | `weyl-series` | pCUT, cluster expansion, Schrieffer–Wolff, truncated series, dlog-Padé |
+| 4 | `weyl-series` | pCUT, epCUT, cluster expansion, Schrieffer–Wolff, truncated series, dlog-Padé |
 | 4 | `weyl-egraph` | Equality saturation on SIR with `egg` |
 | 4 | `weyl-symtft` | Condensations, dualities, fusion carriers and anomaly pullback for Core declarations |
-| 5 | `weyl-tir` | TIR definitions and reference evaluators |
-| 5 | `weyl-oracle` | Independent oracles: stabilizer-reduced ED, exact free fermions, residual fits |
+| 5 | `weyl-tir` | TIR definitions, unified sparse kernels and reference evaluators |
+| 5 | `weyl-oracle` | Independent oracles: stabilizer-reduced ED, exact free fermions, SW spectra, finite-patch lattice SW assembly, and quantum-double checks |
 | 5 | `weyl-ffi` | C ABI, PyO3, and optional foreign libraries |
 | 6 | `weyl-mcp` | MCP protocol, JSON Schema validation of actions, telemetry, replay logs |
-| 6 | `weyl-lean` | Translation of Weyl claims to Lean 4 goals, counterexample pre-checks |
+| 6 | `weyl-lean` | Translation of Weyl claims and certificates (ribbon, modular, Core, SW) to Lean 4, counterexample pre-checks |
 | 6 | `weylc` | Compiler driver, Pass Manager, default scheduler, CLI |
 
 The driver and Pass Manager of `weylc` live in its library; `main.rs` only dispatches subcommands (`check`, `fmt`, `dump-ir`, `explain`, `run`, `mcp`, `replay`, `export-ed`, `theorem`, `diagram`, `sched-eval`, and `sdp`). The MCP server is started with `weylc mcp`, and integration tests call the driver library directly.

@@ -34,9 +34,11 @@ weylc mcp examples/quantum_double_boundary.weyl examples/ribbon_composition.weyl
 | `weyl.run.telemetry` | Read | Stream structured telemetry records and deterministic compiler `hints` |
 | `weyl.rewrite.propose` | Propose | Propose an SIR template rewrite; accepted only after exact algebraic equivalence proof |
 | `weyl.budget.status` | Read | Query remaining CPU-hour, wall-minute, memory, disk, and action quotas |
-| `lean_goal_state`, `lean_apply_tactic`, `lean_search_lemma`, `lean_check` | Propose | Search a proof of a `theorem` claim: a tactic is kept only if Lean accepts it (`sorry`, `native_decide` and new axioms are refused); the claim counts as proved only when `lean_check` re-checks the whole file and audits its axioms. Each call is logged as a `lean.tool` action |
+| `lean_goal_state`, `lean_apply_tactic`, `lean_search_lemma`, `lean_check` | Propose | Search a proof of a `theorem` claim: a tactic is kept only if Lean accepts it (`sorry`, `native_decide` and new axioms are refused); the claim counts as proved only when `lean_check` re-checks the whole file and audits its axioms. Passing `source` or `file` replaces the current theorem source: unchanged theorems retain their tactics, editing or deleting a theorem invalidates its proof sessions, and after a failed load a valid source must be supplied before continuing. Each call is logged as a `lean.tool` action |
 
-The passes a plan may use depend on the active `.weyl` program, and `weyl.passes.list` returns that exact set (`pcut.coeffs`, `cluster.eval`, `sw.expand`, `sw.observables`, `series.dlog_pade`, `oracle.free_fermion`, `oracle.ed`, `oracle.sw_spectrum`, and the `gate.uncertainty` / `gate.fallback` gates of its `require` statements). Pass parameters control expansion-order pacing, cluster enumeration order and sharding, prime-field count $K$, memory budgets, ED cylinder sizes and sectors, and retry policy.
+The passes a plan may use depend on the active `.weyl` program, and `weyl.passes.list` returns that exact set (`pcut.coeffs`, `cluster.eval`, `sw.expand`, `sw.observables`, `series.dlog_pade`, `oracle.free_fermion`, `oracle.ed`, `oracle.double`, `oracle.sw_spectrum`, and the `gate.uncertainty` / `gate.fallback` gates of its `require` statements). Pass parameters control expansion-order pacing, cluster enumeration order and sharding, prime-field count $K$, memory budgets, ED cylinder sizes and sectors, and retry policy.
+
+Both CLI (`weylc run --json`) and MCP share a single authoritative list of typed `VerificationRecord` entries (`weyl-types::verdict`) spanning exact checks, oracles, data fits, and Lean certificates. When an exact-layer budget is exceeded, the driver emits a typed `exact.budget` `VerificationRecord` with `InconclusiveCause::ResourceLimit` rather than silently dropping the obligation.
 
 ## Proposal–Verification Loop & Action Schema
 
@@ -155,7 +157,7 @@ $$\text{input\_sha256}_k = \operatorname{SHA256}\!\left(\text{source\_sha256} \,
 
 Running `weylc replay run.jsonl` then re-executes the entire session offline without any LLM, verifying every `result_sha256` against the recorded digest and failing immediately on a single-byte divergence.
 
-Run `weylc replay run.jsonl --evidence evidence.json` to export `weyl.evidence`. Inspect `claims` for declarations and diagnostics, `runs` for run status, oracle verdicts and proof results, and `obligations.pending` and `obligations.resolved` for outstanding and discharged obligations.
+Run `weylc replay run.jsonl --evidence evidence.json` to export `weyl.evidence`. It reports the log's result format: format `v2` includes projected spin models, exchange coefficients, numerical and symbolic observables, and spectral errors in `result_sha256`, whereas older logs replay with their original `legacy` coverage. A passing comparison resolves only the obligations of that comparison node. Inspect `claims` for declarations and diagnostics, `runs` for run status, oracle verdicts, and proof results, and `obligations.pending` / `obligations.resolved` for outstanding and discharged obligations.
 
 ```rust
 // crates/weyl-mcp/src/replay.rs — Append-only hash-chained replay log entry

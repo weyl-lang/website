@@ -123,7 +123,12 @@ Results are cached under `.lake/weyl-proof-cache/` (override with `WEYL_LEAN_CAC
 - If the source imports specific `WeylLib.<Mod>` modules, the fingerprint covers only their transitive `WeylLib` import closure: each module's `.lean` file and its `.olean.hash`. Editing an unrelated module such as `WeylLib/Scaling.lean` therefore does not invalidate the cache, but editing a transitive dependency does.
 - If the source imports the umbrella `WeylLib`, or no `WeylLib` module at all, every `WeylLib` file is hashed.
 
-The `lake env` resolution (the `lean` binary, `LEAN_PATH` and `LEAN_SRC_PATH`) is computed once per project and reused. Later checks call `lean` directly instead of spawning `lake` to re-parse the manifests. If the resolution fails, checks fall back to `lake env lean`. A Lean run that exits unsuccessfully without diagnostics is reported as an error, never as a closed goal.
+The `lake env` resolution (the `lean` binary, `LEAN_PATH` and `LEAN_SRC_PATH`) is computed once per project and reused. Later checks call `lean` directly instead of spawning `lake` to re-parse the manifests. If the resolution fails, checks fall back to `lake env lean`. A Lean run that exits unsuccessfully without diagnostics is reported as an error, never as a closed goal. Two environment variables bound kernel execution:
+
+- `WEYL_LEAN_TIMEOUT` stops any single Lean run after the configured number of seconds (default `1800`, or `0` for no limit) and reports a failed check.
+- `WEYL_LEAN_CATEGORY_WORK` overrides the default kernel work budget of `500000` for modular/twisted-double category checks, estimated as $(r^3 + r^2 k^2)\varphi(n)$ for rank $r$, $k$ noninvertible simples, and cyclotomic order $n$ (for example, full $C_2 \times A_4$ exceeds the default budget).
+
+An unproved obligation—such as a cited assumption, an uncertified solution-set exhaustiveness claim, or physical local-unitary preservation left `open` after Lean proves invariant separation (`separated`)—prevents verification from reporting `pass` (keeping `verification` at `inconclusive` with the remaining items listed under `exact.lean.open`).
 
 `verify_batch` puts independent generated files with identical imports into one Lean process. Each file is wrapped in a namespace unique to the batch, of the form `WeylBatch_<pid>_<seq>_<i>`, so a file cannot name declarations from another file in the same batch. A file is checked alone in two cases:
 
@@ -200,9 +205,9 @@ pub fn check_theorem(
 
 If the budget expires before all subgoals close, the pipeline returns `ClaimStatus::Unproved(report)` with the exact remaining Lean goal states and hypotheses preserved for human handoff.
 
-## Lattice-Operator Theorems and `WeylLib`
+## Lattice-Operator Theorems, M7 Twisted Doubles, SW Certificates & Mathlib Bridges
 
-Theorems about the operators of a lattice model are read by `weylc` itself (`crates/weylc/src/gauge_model.rs`) and go through the same stages with matrices in place of ribbon elements: an operator on configurations `E → G` is a `Matrix (E → G) (E → G) R`, which Lean's kernel can evaluate on a small lattice by `decide +kernel`.
+Theorems about the operators of a lattice model are read by `weylc` itself and go through the same stages with matrices in place of ribbon elements: an operator on configurations `E → G` is a `Matrix (E → G) (E → G) R`, which Lean's kernel can evaluate on a small lattice by `decide +kernel`.
 
 | Weyl | Lean (`WeylLib.Gauge`) |
 | --- | --- |
@@ -239,13 +244,45 @@ These statements about the quantum double with a boundary of type $K$ (`examples
 The two-sided comparison runs only on tiny lattices—the smallest cylinder for $\mathbb{Z}_2$, and one vertex with a loop edge and one plaquette for groups of order 3 to 8—with larger groups reported as skipped. In addition, `[A_v, T_l^K] = 0` and `[A_v, A_w^K] = 0` hold only for a bulk vertex `v`; because a theorem statement cannot restrict a free index to `v ∉ ∂Λ`, the claim `all terms of H commute` is reported as checked on instances rather than proved in general. Finally, proofs are recorded scripts tried before the portfolio search, and a recorded script carries no special authority: it is a proposal like any other, and only Lean's kernel decides.
 :::
 
-`WeylLib` also holds theorems that are not reachable from surface syntax:
+### M7 Twisted Double Certification & Order-8 Census
+
+`WeylLib` certifies braided autoequivalences, Lagrangian algebra transport, and obstructions for both untwisted and twisted finite-group quantum doubles $D^\omega(G)$:
+
+- **Untwisted & nonabelian lifts (`DoubleLiftPartial.lean`, `DoubleLiftAbelian.lean`).** Abelian doubles certify explicit tensorators and boundary algebra maps; nonabelian untwisted doubles certify words in group automorphisms, cocycle twists, and partial dualities along split abelian normal subgroups with an invariant pairing.
+- **Twisted non-pointed lifts & obstructions (`TwistedMatrixLift.lean`, `TwistedMatrixDuality.lean`, `TwistedDoubleStabilizerCheck.lean`, `TwistedElectricOrbit.lean`).** For non-pointed twisted doubles, Lean checks gauge lifts and bimodule dualities using exact cyclotomic intertwiners, while `TwistedDoubleStabilizerCheck` compares traces across entire flux blocks to rule out electric-preserving permutations even on multi-dimensional blocks. `TwistedElectricOrbit.electric_orbit_iff` characterizes the Lagrangian algebras reachable by a $\mathbb{C}$-linear braided autoequivalence as precisely those whose relative module categories are monoidally equivalent over $\mathbb{C}$ to the original twisted graded category.
+- **M7 census.** Across all 16 cohomology classes of $D_4$ and all 8 classes of $Q_8$, Lean's kernel certifies **all 146 nonidentity $S, T$ symmetries** with zero open or refuted cases (`cargo test --locked -p weyl-lean order_eight_twisted_census -- --nocapture`), alongside forced matrix tests certifying boundary exchange on $S_3\,[3]$ and three gauge lifts (while refuting the remaining four $S,T$ symmetries) on $A_4\,[1]$.
+
+### Phase 2 (D15) Mathlib Semantic Bridges
+
+To connect executable Boolean validators and finite checkers to standard Mathlib algebraic structures—with zero `sorry` and only standard axioms—`WeylLib` provides five semantic bridge modules:
+
+| Bridge Module | What It Certifies in Mathlib |
+| --- | --- |
+| `WeylLib.AnomalyBridge` | Lifts validated finite multiplication tables to Mathlib `Group (Fin n)`, defines the normalized bar complex over $\mathbb{Q}/\mathbb{Z}$, and proves the integral-chain detection theorem for non-trivial cocycles |
+| `WeylLib.MetricGroupBridge` | Lifts `WeylLib.MetricGroup.metric` / `lagrangian` to a Mathlib `CommGroup`, a nondegenerate topological-spin quadratic form over $\mathbb{Q}/\mathbb{Z}$, and a genuine bosonic Lagrangian `Subgroup` |
+| `WeylLib.ModularPositivityBridge` | Proves end-to-end soundness of `ModularCheck`'s cyclotomic reduction and interval positivity checks against complex root-of-unity evaluation |
+| `WeylLib.RealizeBridge` | Proves that `RealizeCheck`'s Pauli-string polynomials embed as a faithful `*-algebra` homomorphism into `Matrix (Fin N → ZMod 2) (Fin N → ZMod 2) ℂ` and verifies Jordan–Wigner Majorana and CAR matrix relations |
+| `WeylLib.CoreDiagramBridge` | Instantiates `LinearDaggerDiagram` (dagger braided traced rigid monoidal calculus) in finite-dimensional complex Hilbert spaces `finHilbDiagram` |
+
+### Schrieffer–Wolff Algebraic Certificates (`weyl-lean/src/sw.rs`)
+
+For finite-dimensional exact-rational Schrieffer–Wolff expansions $H(\varepsilon) = H_0 + \sum_{m \ge 1} \varepsilon^m H_m$ on `Matrix (Fin d) (Fin d) ℚ`, `weyl-lean/src/sw.rs` emits standalone Lean 4 certificates importing `WeylLib.SchriefferWolff.*` (`BlockDiagonalization`, `Homological`, `Unitary`, `PauliString`, `EffectiveHamiltonian`, `Spectrum`, etc.). Given untrusted candidate matrices $(U_k, E_k)$, Lean's kernel independently certifies at every order $k = 1 \dots n$:
+
+1. **Block-diagonality** (`H₀ * E_k = E_k * H₀`);
+2. **Hermiticity** (`IsSelfAdjoint E_k`);
+3. **Homological / intertwining equation** ($\mathrm{ad}_{H_0}(U_k) + E_k = \sum_{j=0}^{k-1} U_j H_{k-j} - \sum_{j=1}^{k-1} E_j U_{k-j}$);
+4. **Order-$k$ unitarity** ($\sum_{j=0}^k U_j U_{k-j}^\top = 0$), followed by `#print axioms` auditing.
+
+### Additional `WeylLib` Library Theorems
+
+`WeylLib` also holds theorems that are not directly reachable from surface syntax:
 
 | File | Content |
 | --- | --- |
 | `BoundaryDisk.lean` | `sector_character` gives the character formula for a disk boundary sector |
 | `Condensation.lean` | `compression_injective` and `channel_dimension` address endpoint operator compression and the dimension of the condensation channel space |
-| `DoubleFusion.lean` | `decomposition` splits a finite-dimensional representation of the quantum double into a direct sum of simple subrepresentations |
+| `DoubleFusion.lean` | `decomposition` splits a finite-dimensional representation of the quantum double into a direct sum of simple subrepresentations; `Topo.ModularCategory` instance for `DoubleRep G` |
+| `TwistedModular.lean` | `Topo.ModularCategory` instance for `Cohomology.TwistedDouble ω` (Drinfeld center of $\mathrm{Vec}_G^\omega$) |
 | `Twisted.lean` | For every abelian $H$ and 2-cocycle $\mu$, the twisted boundary element satisfies the four boundary conditions (`twisted_boundary`, reachable as a built-in theorem) |
 | `DoubleCoset.lean` | `Sectors.card_sectors`: $\lvert K\backslash G/K\rvert \cdot \lvert K\rvert^2$ counts the triples $(a, b, v)$ with $a v b^{-1} = v$ (Burnside) |
 | `Duality.lean` | Creating/probing duality for character-valued closed ribbons (traced over internal indices) of $D(G)$ anyons for every finite group: $P^a = \tfrac{\dim a}{\lvert G\rvert} S[M^a]$, $S[M^a] = \sum_b S_{ba} M^b$, and $M^a = \lvert G\rvert \sum_b \overline{S_{ab}}\, P^b / \dim b$ |

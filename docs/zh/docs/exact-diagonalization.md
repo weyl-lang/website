@@ -6,7 +6,7 @@ subgroup: 数值算法
 order: 18
 ---
 
-在 Weyl 的验证架构中，精确对角化（Exact Diagonalization, ED）并不是“给符号计算做个大致参考”，而是一个**完全独立于待验路径的数值裁判（Oracle）**。`weyl-oracle` 直接从 HIR 原始微观哈密顿量出发，独立完成稳定子约化与无矩阵 `MatVec` 构造，绝不复用 pCUT 流水线中的症状映射（syndrome map）或有效 Ising 映射——从而保证哪怕符号前端或 pCUT 变换存在系统性缺陷，ED 裁判也能将其捕捉。
+在 Weyl 的验证架构中，精确对角化（Exact Diagonalization, ED）并不是“给符号计算做个大致参考”，而是一个**完全独立于待验路径的数值裁判（Oracle）**。对于 Pauli 模型（`oracle.ed`），`weyl-oracle` 直接从 HIR 微观哈密顿量出发，独立完成稳定子约化与无矩阵 `MatVec` 构造，绝不复用 pCUT 流水线中的症状映射（syndrome map）或有效 Ising 映射；对于量子双边界柱面（`oracle.double`），则读取共享的 `sir.cylinder` 与有限环提交，而不依赖 `weyl-series` 或 `weyl-topo` 推导代码——从而保证哪怕符号前端或 pCUT 变换存在系统性缺陷，ED 裁判也能将其捕捉。
 
 ::: warning ED 裁判能说明什么
 ED 裁判只返回 `Pass`、`Fail(OracleDiag)` 或 `Inconclusive`，不产生带误差标签的值，也不改变被检结果的误差标签。通过 ED 只说明在尺寸 $L$ 上数值一致，不是符号推导的证明。ED 只用于判定 `compare` 断言并定位 `first_bad_order`。
@@ -130,9 +130,9 @@ $$R(t) = \left| O_{\text{ED}}(L; t) - S_n(t) \right| = C_r \, t^r + \mathcal{O}(
 
 1. **绕圈阶。**绕环一周的连通团簇在绕圈阶 $\lceil L / s_{\max} \rceil$ 进入，其中 $s_{\max}$ 是 $V$ 模板与 $H_0$ 模板各自最大水平跨度之和（至少为 $1$）。若 $p$ 达到或超过绕圈阶，返回 `Inconclusive`，此时可增大 $L$。
 2. **信噪比。**只使用满足 $|R(t)| > 10\,\delta O_{\text{num}}(t)$ 的采样点，且至少需要三个。
-3. **斜率窗口。**最小的三个有效采样点须残差同号，且两个相邻区间的双对数斜率之差不超过 $0.5$。从最小采样点起，取残差同号且拟合斜率与 $p$ 相差不超过 $0.3$ 的最长窗口，判为通过。稳定的三点斜率高于 $p$ 也通过。
-4. **相邻阶竞争。**若三点斜率低于 $p$ 或前四点残差变号，可用满足 $t_{i+2} \ge 1.5 t_i$（$i=0,1$）的前四点进行外推。将带符号残差除以 $t^p$，再用每对相邻点线性外推至零。三个截距均有限、最大绝对值为正且极差不超过最大绝对值的 30% 时，判为通过。
-5. **失败判定。**若以上检验均未通过，且前三点残差同号、斜率稳定并且不高于 $p-0.5$，则返回 `Fail`。仅当斜率与 $0$ 到 $n$ 之间某个整数相差不超过 $0.3$ 时，才报告 `first_bad_order`。其余未决情形返回 `Inconclusive`。
+3. **斜率窗口。** 最小的三个有效采样点须残差同号，且两个相邻区间的双对数斜率之差不超过 $0.5$。若这三个最小采样点已经呈现出低于期望阶次 $p$ 的稳定幂律，则更宽窗口上的拟合不能覆盖这一分歧。否则，从最小采样点起取残差同号且拟合斜率与 $p$ 相差不超过 $0.3$ 的最长窗口，判为通过；稳定的三点斜率高于 $p$ 也通过。
+4. **相邻阶竞争。** 若三点斜率低于 $p$ 或前四点残差变号，可用满足 $t_{i+2} \ge 1.5 t_i$（$i=0,1$）的前四点进行外推。将带符号残差除以 $t^p$，再用每对相邻点线性外推至零。只有当三个截距均有限、最大绝对值为正、极差不超过最大绝对值的 30%，且最小采样点对不再显示低阶斜率时，裁判才认可相邻阶相消并判为通过；若最小点对仍与外推结论冲突，则判为 `Inconclusive`，需要更小的微扰参数。
+5. **失败判定。** 若以上检验均未通过，且前三点残差同号、斜率稳定并且不高于 $p-0.5$，则返回 `Fail`。仅当斜率与 $0$ 到 $n$ 之间某个整数相差不超过 $0.3$ 时，才报告 `first_bad_order`。其余未决情形返回 `Inconclusive`。
 
 `t_values` 必须为正且严格递增，否则判 `Inconclusive`。射线方向按变量名与级数对齐，缺少、重复或多余的变量都会被拒绝。稳定子约化在射线上的一个一般点构建：任一采样 $t$ 下非零的项在该点都非零，因此恰好在 $t = 1$ 处为零的项不会被从约化哈密顿量中删掉。判 `Fail` 时，诊断附带 `ray_residual` 反例：拟合窗口、拟合与期望斜率，以及残差最大的采样点（见 [LLM Pass](./llm-pass)）。
 
@@ -178,6 +178,13 @@ weylc run examples/toric_boundary.weyl --json
 
 ### 外部 ED 独立交叉复核（`weylc export-ed` 与 QuSpin `user_basis`）
 
-当需要用独立外部求解器对约化后的有效哈密顿量做第二实现复核时，`weylc export-ed` 会导出自包含的 `weyl.ed-model` JSON（保留平移映射、动量扇区、具名 Wilson loop 与参考态）以及两份独立 Python 脚本：`solve_ed.py`（NumPy/SciPy）和 `solve_ed_quspin.py`（QuSpin `user_basis`）。
+当需要用独立外部求解器对约化柱面模型或有限 Schrieffer–Wolff 簇做第二实现复核时，`weylc export-ed` 会导出自包含的 `ed_model.json` 以及独立 Python 运行脚本。
 
-`solve_ed_quspin.py` 会精确检查导出模型的平移作用、稳定子本征值以及扇区内残留 $Z$ 项未约化的 $X$ 型稳定子，使用 QuSpin `user_basis` 对全部扇区与动量块对角化，并写出 `weyl.ed-energies` 结果文件（包含经认证的后验误差界——long-double 残差加上舍入与丢弃项上界——以及本征态与未微扰参考态的重叠度）。随后 `weyl-oracle::check_ed_external` 在执行相同的残差斜率比对前严格校验该文件：包括 schema、射线集合、回显模型与导出模型逐项相等、无重复或多余块、Wilson loop 名称精确匹配，以及每个 $t$ 处参考态重叠度位于 $[0, 1]$ 且高于下限。由于外部本征值属于受信任输入而非形式证明，该路径仅作为独立交叉复核，不构成证书。
+- **稳定子约化柱面。** `weylc export-ed` 写出 `ed_model.json`（schema `weyl.ed-model`，保留平移映射、动量扇区、具名 Wilson 环与参考态）、`solve_ed.py`（NumPy/SciPy）与 `solve_ed_quspin.py`（QuSpin `user_basis`）。`solve_ed_quspin.py` 核验平移作用、稳定子本征值与残留 $Z$ 项未约化的 $X$ 型稳定子，对全部扇区与动量块对角化并写出带后验误差界和参考态重叠度的 `weyl.ed-energies`；随后 `weyl-oracle::check_ed_external` 严格校验该文件再执行残差斜率比对。
+- **Schrieffer–Wolff 簇。** 对 SW 模型，`weylc export-ed` 写出 `ed_model.json` 与 `solve_ed_quspin.py`，并支持 `--expansion NAME`、`--cluster INDEX`（周期晶格上的 0 起始连通团簇代表元，默认最大）、`--particles N`（固定守恒费米子数）、`--boson-cutoff N`（每玻色子模最大占据数；在截断误差有界之前比对保持未决）、`--levels N`（比对最低 $N$ 条能级，默认 1）与 `--quspin`（沿止于 `--at` 的 7 点射线运行 QuSpin 并将谱与逐级判定写入 `energies.json`，一致退出 0、分歧或出错退出 1、未决退出 2）。
+
+```bash
+weylc export-ed examples/hubbard_dimer_sw.weyl --particles 2 --at t=1/10 --out ed --quspin
+```
+
+由于外部本征值属于受信任输入而非形式证明，该路径仅作为独立交叉复核，不构成证书。

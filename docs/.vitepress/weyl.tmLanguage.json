@@ -38,7 +38,7 @@
       "patterns": [
         {
           "name": "keyword.control.weyl",
-          "match": "\\b(model|units|given|define|claim|check|require|expand|solve|estimate|compare|theorem|theory|rule|transform|derive|realize|for|all|with|at|in|of|around|to|from|by|and|or|where|otherwise|using|through|prove|automatically|within|falsify|such|that|modulo|on|as|every|conserved|equals|total|order|sector|the)\\b"
+          "match": "\\b(model|units|given|define|claim|check|require|expand|solve|estimate|compare|theorem|theory|rule|transform|derive|realize|for|all|with|at|in|of|around|to|from|by|and|or|where|otherwise|using|through|prove|automatically|within|falsify|such|that|modulo|on|as|every|conserved|equals|total|order|sector|the|starting|against|plus|offset|omitted|interaction|assumption|backend|seed|samples|under|least|squares|data|columns)\\b"
         }
       ]
     },
@@ -46,7 +46,7 @@
       "patterns": [
         {
           "name": "entity.name.function.weyl",
-          "match": "dlog-Padé|\\b(gauge|condense|condenses|conserves|dual|stack|couple|pCUT|Hermitian|Hamiltonian|local|unitary|projector|representation|commute|subgroups|Lagrangian|algebra|topological|boundary|paramagnet|qubit|positive|integer|small|parameter|finite|group|subgroup|unknown)\\b"
+          "match": "dlog-Padé|\\b(gauge|condense|condenses|conserves|dual|stack|couple|pCUT|SW|fourier|inverse_fourier|doubleCylinder|boundaryFields|boundaryDensity|spin_manifold|spin_wave_dispersion|spin_exchange|spin_orbital|spin_chirality|ring_exchange|spin_dot|spin_moment|spin_dimension|spin_invariant_dimension|spin_multiplicity|spin_entry|spin_entry_im|triplet_constant|triplet_bilinear|triplet_biquadratic|static_structure_factor|Hermitian|Hamiltonian|local|unitary|projector|representation|commute|subgroups|Lagrangian|algebra|topological|boundary|paramagnet|qubit|fermion|boson|Majorana|positive|integer|small|parameter|finite|group|subgroup|unknown)\\b"
         }
       ]
     },

@@ -44,14 +44,21 @@ There is no exporter to Mathematica, SymPy or FORM.
 
 ## Exact Diagonalization Models (`weylc export-ed`)
 
-The stabilizer reduction in `weyl-oracle` leaves an ordinary sparse eigenproblem. `weylc export-ed` writes it as `ed_model.json` (schema `weyl.ed-model`: translation symmetry, momentum blocks, named Wilson loops, reference states) with two runners, `solve_ed.py` (NumPy/SciPy) and `solve_ed_quspin.py` (QuSpin `user_basis`). The QuSpin runner writes `weyl.ed-energies` with a posteriori error bounds and reference-state overlaps; `weyl_oracle::check_ed_external` validates them against the exported model before the ray-sweep residual test.
+`weylc export-ed` exports either a stabilizer-reduced cylinder or a finite Schrieffer–Wolff cluster as `ed_model.json` alongside standalone Python runners:
+
+- **Stabilizer-reduced cylinders.** Writes `ed_model.json` (`weyl.ed-model`: translation symmetry, momentum blocks, named Wilson loops, reference states) with `solve_ed.py` (NumPy/SciPy) and `solve_ed_quspin.py` (QuSpin `user_basis`). The QuSpin runner writes `weyl.ed-energies` with a posteriori error bounds and reference-state overlaps; `weyl_oracle::check_ed_external` validates them against the exported model before the ray-sweep residual test.
+- **Finite Schrieffer–Wolff clusters.** Writes `ed_model.json` and `solve_ed_quspin.py`. Accepts `--expansion NAME` to select an expansion, `--cluster INDEX` (zero-based linked-cluster representative on periodic lattices, default largest), `--particles N` to fix conserved fermion number, `--boson-cutoff N` for maximum boson occupation per mode (leaving comparisons inconclusive until cutoff error is bounded), `--levels N` for the lowest $N$ levels (default 1), and `--quspin` to run QuSpin along seven ray points ending at `--at` and write `energies.json` (exit code 0 for agreement, 1 for discrepancy/error, 2 for inconclusive).
 
 ```bash
+# Cylinder export
 $ weylc export-ed examples/toric_boundary.weyl --size-l 12 --height-w 2 --at J=1,x=1/10 --out ed_out
 $ python3 ed_out/solve_ed.py ed_out/ed_model.json
 [solve_ed] vacuum (k=0):       weyl=-24.1829310400  scipy=-24.1829310400  diff=1.1e-14  OK
 [solve_ed] one-particle (k=π): weyl=-22.3910482200  scipy=-22.3910482200  diff=1.8e-14  OK
 $ python3 ed_out/solve_ed_quspin.py ed_out/ed_model.json
+
+# Schrieffer–Wolff cluster export with QuSpin check
+$ weylc export-ed examples/hubbard_dimer_sw.weyl --particles 2 --at t=1/10 --out ed_sw --quspin
 ```
 
 ```json

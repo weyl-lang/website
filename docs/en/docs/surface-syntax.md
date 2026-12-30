@@ -15,19 +15,19 @@ Every `.weyl` file is a sequence of top-level statements introduced by 17 Englis
 | Verb | Semantic Role | Representative Example |
 | --- | --- | --- |
 | `model` | Names the module and physical system | `model Z₂ toric code with a rough boundary` |
-| `units` | Sets natural units (quotienting the dimension group $\mathbb{Z}^k$) | `units ℏ = k_B = 1` |
-| `given` | Introduces lattices, Hilbert-space degrees of freedom, parameters, symmetries, or topological orders | `given σ : qubit on edges(Λ)` |
-| `define` | Defines operators, Hamiltonians, dispersions, or combinator models | `define A_v ≔ ∏_{l ∋ v} σˣ_l for v ∈ vertices(Λ)` |
+| `units` | Sets natural units or physical energy scales (quotienting $\mathbb{Z}^k$) | `units ℏ = k_B = 1`, `units U = 1 eV`, `units h = meV = 1` |
+| `given` | Introduces lattices, degrees of freedom, parameters, symmetries, datasets, omitted interactions, or topological orders | `given σ : qubit on edges(Λ)`, `given J_perp : omitted interaction "…" at scale 1/5 on H_eff` |
+| `define` | Defines operators, Hamiltonians, observables (`spin_manifold`, `spin_wave_dispersion`, `static_structure_factor`, `doubleCylinder`, `inverse_fourier`), or combinator models | `define A_v ≔ ∏_{l ∋ v} σˣ_l for v ∈ vertices(Λ)` |
 | `claim` | Asserts a physical proposition (3-tier decision: typer → kernel → Lean) | `claim H : Hermitian, local` |
 | `check` | Triggers exact kernel verification on concrete finite instances | `check all claims for G = S₃, K ∈ subgroups(S₃)` |
 | `require` | Declares static/runtime error-gating thresholds and fallback clauses | `require uncertainty of x_c [at J = 1, κ₁ = 1/100] < 10⁻³ otherwise ...` |
-| `expand` | Requests a canonical perturbative expansion (pCUT / SW) in a sector | `expand H_eff ≔ pCUT of H around H₀ to O(x¹⁵)` |
+| `expand` | Requests a canonical perturbative expansion (pCUT / SW) in a sector, optionally `starting at order N` | `expand H_eff ≔ pCUT of H around H₀ to O(x¹⁵)` |
 | `solve` | Solves algebraic consistency equations for unknown operator coefficients (exact Gröbner bases over $\mathbb{Q}(\zeta_n)$ in `weyl-topo`) | `solve for a such that a a = a, S[a] = a modulo G` |
-| `estimate` | Extrapolates a truncated series, optionally at fixed parameters (output tagged Epistemic) | `estimate (x_c, zν) from Δ [at J = 1, κ₁ = 1/100] by dlog-Padé in x` |
-| `compare` | Invokes an independent analytical or numerical oracle | `compare H_eff with free fermions at κ₁ = κ₂ = 0` |
+| `estimate` | Extrapolates a truncated series or fits parameters to data (`plus offset`, `by least squares [backend python_gls seed S samples M]`) | `estimate (t, U) from ω with E of LCO_K10 by least squares` |
+| `compare` | Invokes an independent oracle, tests predictions against data, or weighs multiple `against` rivals by AIC | `compare ω against ω_nn with E of LCO_K10 at U = 22/10` |
 | `theorem` | States a universally quantified theorem (falsify first, then Lean 4) | `theorem for all G, K : [A_v^K, T_l^K] = 0` |
 | `theory` | Declares objects, generators, relations and rules of a diagram calculus | `theory Fibonacci { … }` |
-| `rule` | States a rewrite rule with its error grade | `rule bubble : adj(v) ; v ⇝ scale(phi_inv, id(tau)) @ exact` |
+| `rule` | States a rewrite rule inside its theory or explicitly scoped (`rule unit in T : …`) | `rule bubble : adj(v) ; v ⇝ scale(phi_inv, id(tau)) @ exact` |
 | `transform` | Relates two theories by a condensation or duality | `transform Condense_e : Z_Vec_Z2 → Bdy_Dirichlet = condense {1, e}` |
 | `derive` | Rewrites a term by a sequence of steps and records the trace | `derive derive_snake from … { … }` |
 | `realize` | Maps objects and generators into another theory or a lattice model | `realize KW_Map : Bdy_Dirichlet → Bdy_Neumann { … }` |
@@ -38,7 +38,7 @@ Use `claim A : Hermitian` for self-adjointness and `claim H : Hamiltonian` for t
 Weyl strictly separates `check … for G = S₃` (exact finite-instance verification in the kernel) from `theorem for all G, K` (universal mathematical statement routed to Lean 4). The type checker never conflates passing a finite check with proving a universal theorem.
 :::
 
-A parameter `given` states its physical identity as comma-separated clauses: a dimension (compound forms such as `energy per length` work), parity (`𝒯-odd`, `𝒫-even`), vector character (`polar vector`, `pseudoscalar`), and registered indices (`valley 1`). Clauses are matched as whole tokens, never as substrings, so a word that merely contains `t-odd` does not set a parity. A clause that matches nothing is `E0101` (`unrecognized physical identity clause`); `given t : energy, bogus_modifier` is rejected and is not silently read as `energy`.
+A parameter `given` states its physical identity as comma-separated clauses: a dimension (compound forms such as `energy per length` work), parity (`𝒯-odd`, `𝒫-even`), vector character (`polar vector`, `pseudoscalar`), and registered indices (`valley 1`). Clauses are matched as whole tokens, never as substrings, so a word that merely contains `t-odd` does not set a parity. A clause that matches nothing is `E0101` (`unrecognized physical identity clause`); `given t : energy, bogus_modifier` is rejected and is not silently read as `energy`. Additional `given` forms declare multi-doublet $\mathrm{SU}(2)$ symmetries (`given 𝒮 : spin rotations of (a↑, a↓, b↑, b↓)`), experimental data tables (`given D : data from "…" with columns …`), and explicit model omissions (`given J_perp : omitted interaction "…" [at scale 1/5] [on H_eff, …]` or `model assumption`), which propagate through the error lattice into `suspected_assumptions` when data exclude a prediction.
 
 ## Unicode Math Notation & ASCII Equivalents
 
@@ -178,7 +178,7 @@ theory Fibonacci {
 }
 ```
 
-`weylc run FILE --json` records every intermediate term, and Lean checks the diagram equalities under the declared rules. A condensation or duality that does not exist is reported as obstructed, and an obligation without a proof stays open. The full programs are `examples/core_fibonacci_derivation.weyl` and `examples/symtft_closed_loop.weyl`.
+Write a rewrite rule inside its enclosing `theory` block or scope it explicitly with `in`, as in `rule unit in T : g ; id(A) ~> g @ exact`. Only declared generators take indices; a bound variable such as `f` in `fn (f : End(Q)) => f` cannot be indexed. `weylc run FILE --json` records every intermediate term, and Lean checks the diagram equalities under the declared rules. A condensation or duality that does not exist is reported as obstructed, and an obligation without a proof stays open. The full programs are `examples/core_fibonacci_derivation.weyl` and `examples/symtft_closed_loop.weyl`.
 
 ## Types as Physical Rules
 

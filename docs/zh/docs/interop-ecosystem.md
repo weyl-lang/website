@@ -44,14 +44,21 @@ $$S^\dagger S = I, \qquad (ST)^3 = S^2 = C, \qquad N_{ab}^c = \sum_d \frac{S_{ad
 
 ## 精确对角化模型（`weylc export-ed`）
 
-`weyl-oracle` 的稳定子约化之后剩下一个普通的稀疏本征问题。`weylc export-ed` 把它写成 `ed_model.json`（schema `weyl.ed-model`：平移对称、动量块、具名 Wilson 环、参考态），并附两个求解脚本：`solve_ed.py`（NumPy/SciPy）和 `solve_ed_quspin.py`（QuSpin `user_basis`）。QuSpin 脚本写出带后验误差界和参考态重叠的 `weyl.ed-energies`，`weyl_oracle::check_ed_external` 先对照导出模型验证它，再做射线扫描残差检验。
+`weylc export-ed` 可导出稳定子约化后的柱面模型或有限 Schrieffer–Wolff 簇，生成 `ed_model.json` 以及独立 Python 求解脚本：
+
+- **稳定子约化柱面。** 写出 `ed_model.json`（schema `weyl.ed-model`：平移对称、动量块、具名 Wilson 环、参考态）及 `solve_ed.py`（NumPy/SciPy）、`solve_ed_quspin.py`（QuSpin `user_basis`）。QuSpin 脚本写出带后验误差界和参考态重叠度的 `weyl.ed-energies`，`weyl_oracle::check_ed_external` 先对照导出模型验证再执行射线扫描残差检验。
+- **有限 Schrieffer–Wolff 簇。** 写出 `ed_model.json` 与 `solve_ed_quspin.py`，并支持 `--expansion NAME` 指定展开、`--cluster INDEX` 选择周期晶格上的连通团簇代表元（从 0 编号，默认最大）、`--particles N` 固定守恒费米子数、`--boson-cutoff N` 限制每玻色子模最大占据数（截断误差有界之前结果保持未决）、`--levels N` 指定比对最低 $N$ 条能级（默认 1），以及 `--quspin` 沿止于 `--at` 的 7 点射线运行 QuSpin 并写出 `energies.json`（一致退出 0、分歧或出错退出 1、未决退出 2）。
 
 ```bash
+# 柱面导出
 $ weylc export-ed examples/toric_boundary.weyl --size-l 12 --height-w 2 --at J=1,x=1/10 --out ed_out
 $ python3 ed_out/solve_ed.py ed_out/ed_model.json
 [solve_ed] vacuum (k=0):       weyl=-24.1829310400  scipy=-24.1829310400  diff=1.1e-14  OK
 [solve_ed] one-particle (k=π): weyl=-22.3910482200  scipy=-22.3910482200  diff=1.8e-14  OK
 $ python3 ed_out/solve_ed_quspin.py ed_out/ed_model.json
+
+# Schrieffer–Wolff 簇导出并运行 QuSpin 核验
+$ weylc export-ed examples/hubbard_dimer_sw.weyl --particles 2 --at t=1/10 --out ed_sw --quspin
 ```
 
 ```json

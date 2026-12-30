@@ -15,19 +15,19 @@ Weyl 的表层语法遵循一条核心准则：**源码读起来应当像理论�
 | 顶层动词 | 语义角色 | 典型写法 |
 | --- | --- | --- |
 | `model` | 声明模块名称与物理体系描述 | `model Z₂ toric code with a rough boundary` |
-| `units` | 设定自然单位制（对量纲自由阿贝尔群 $\mathbb{Z}^k$ 取商） | `units ℏ = k_B = 1` |
-| `given` | 引入格点、希尔伯特空间自由度、参数、对称群或拓扑序 | `given σ : qubit on edges(Λ)` |
-| `define` | 定义算符、哈密顿量、色散关系或高层组合子模型 | `define A_v ≔ ∏_{l ∋ v} σˣ_l for v ∈ vertices(Λ)` |
+| `units` | 设定自然单位制或物理能量标度（对 $\mathbb{Z}^k$ 取商） | `units ℏ = k_B = 1`、`units U = 1 eV`、`units h = meV = 1` |
+| `given` | 引入格点、自由度、参数、对称群、数据集、遗漏相互作用或拓扑序 | `given σ : qubit on edges(Λ)`、`given J_perp : omitted interaction "…" at scale 1/5 on H_eff` |
+| `define` | 定义算符、哈密顿量、观测量（`spin_manifold`、`spin_wave_dispersion`、`static_structure_factor`、`doubleCylinder`、`inverse_fourier`）或高层组合子模型 | `define A_v ≔ ∏_{l ∋ v} σˣ_l for v ∈ vertices(Λ)` |
 | `claim` | 提出待核验的物理命题（三级判定：类型器 → 内核 → Lean） | `claim H : Hermitian, local` |
 | `check` | 在指定有限实例集合上触发确定性内核的精确检查 | `check all claims for G = S₃, K ∈ subgroups(S₃)` |
 | `require` | 声明截断阶数或认知不确定度的静态/运行时门控阈值 | `require uncertainty of x_c [at J = 1, κ₁ = 1/100] < 10⁻³ otherwise ...` |
-| `expand` | 声明正则微扰展开（pCUT / SW）的基态、阶数与扇区 | `expand H_eff ≔ pCUT of H around H₀ to O(x¹⁵)` |
+| `expand` | 声明正则微扰展开（pCUT / SW）的基态、阶数与扇区，可选 `starting at order N` | `expand H_eff ≔ pCUT of H around H₀ to O(x¹⁵)` |
 | `solve` | 从代数一致性方程反解未知算符系数（`weyl-topo` 在 $\mathbb{Q}(\zeta_n)$ 上的精确 Gröbner 基） | `solve for a such that a a = a, S[a] = a modulo G` |
-| `estimate` | 对截断级数执行外推或定点切片估计（结果标记为 Epistemic） | `estimate (x_c, zν) from Δ [at J = 1, κ₁ = 1/100] by dlog-Padé in x` |
-| `compare` | 调度独立解析或数值裁判对展开结果进行隔离验证 | `compare H_eff with free fermions at κ₁ = κ₂ = 0` |
+| `estimate` | 对截断级数执行外推或对实验数据拟合参数（支持 `plus offset`、`by least squares [backend python_gls seed S samples M]`） | `estimate (t, U) from ω with E of LCO_K10 by least squares` |
+| `compare` | 调度独立裁判、与实验数据比对，或用多个 `against` 竞争模型执行 AIC 比对 | `compare ω against ω_nn with E of LCO_K10 at U = 22/10` |
 | `theorem` | 声明带全称量词的数学命题，先反例预检再交 Lean 4 证明 | `theorem for all G, K : [A_v^K, T_l^K] = 0` |
 | `theory` | 声明弦图演算的对象、生成元、关系与规则 | `theory Fibonacci { … }` |
-| `rule` | 给出带误差等级的重写规则 | `rule bubble : adj(v) ; v ⇝ scale(phi_inv, id(tau)) @ exact` |
+| `rule` | 在所属理论内部或显式指定作用域写出带误差等级的重写规则（`rule unit in T : …`） | `rule bubble : adj(v) ; v ⇝ scale(phi_inv, id(tau)) @ exact` |
 | `transform` | 用凝聚或对偶联系两个理论 | `transform Condense_e : Z_Vec_Z2 → Bdy_Dirichlet = condense {1, e}` |
 | `derive` | 按步骤重写一个项并记录轨迹 | `derive derive_snake from … { … }` |
 | `realize` | 把对象与生成元映到另一理论或格点模型 | `realize KW_Map : Bdy_Dirichlet → Bdy_Neumann { … }` |
@@ -38,7 +38,7 @@ Weyl 的表层语法遵循一条核心准则：**源码读起来应当像理论�
 Weyl 在语法层面严格区分 `check … for G = S₃`（有限实例精确核验）与 `theorem for all G, K`（一般全称命题）。类型器永远不会将有限实例的通过结果冒充为一般定理。
 :::
 
-参数类 `given` 用逗号分隔的子句写出物理身份：量纲（支持 `energy per length` 这类复合写法）、宇称（`𝒯-odd`、`𝒫-even`）、矢量性（`polar vector`、`pseudoscalar`）以及已注册的指标（`valley 1`）。子句按整词匹配，不做子串匹配，因此仅仅包含 `t-odd` 字样的单词不会设定宇称。无法识别的子句报 `E0101`（`unrecognized physical identity clause`）：`given t : energy, bogus_modifier` 会被拒绝，不会被悄悄当作 `energy`。
+参数类 `given` 用逗号分隔的子句写出物理身份：量纲（支持 `energy per length` 这类复合写法）、宇称（`𝒯-odd`、`𝒫-even`）、矢量性（`polar vector`、`pseudoscalar`）以及已注册的指标（`valley 1`）。子句按整词匹配，不做子串匹配，因此仅仅包含 `t-odd` 字样的单词不会设定宇称。无法识别的子句报 `E0101`（`unrecognized physical identity clause`）：`given t : energy, bogus_modifier` 会被拒绝，不会被悄悄当作 `energy`。其余 `given` 形式支持声明多双重态 $\mathrm{SU}(2)$ 对称性（`given 𝒮 : spin rotations of (a↑, a↓, b↑, b↓)`）、实验数据表（`given D : data from "…" with columns …`）以及显式模型遗漏（`given J_perp : omitted interaction "…" [at scale 1/5] [on H_eff, …]` 或 `model assumption`），后者会沿误差格传播并在数据排除预言时进入 `suspected_assumptions`。
 
 ## Unicode 物理记号与 ASCII 等价写法
 
@@ -178,7 +178,7 @@ theory Fibonacci {
 }
 ```
 
-`weylc run FILE --json` 记录每个中间项，Lean 在所声明的规则下检查弦图等式。不存在的凝聚或对偶报告为受阻（obstructed），没有证明的义务保持未决。完整程序见 `examples/core_fibonacci_derivation.weyl` 与 `examples/symtft_closed_loop.weyl`。
+重写规则可以写在所属 `theory` 块内部，也可以用 `in` 显式指明理论作用域，如 `rule unit in T : g ; id(A) ~> g @ exact`。只有声明的生成元可以带指标；绑定变量（如 `fn (f : End(Q)) => f` 中的 `f`）不可索引。`weylc run FILE --json` 记录每个中间项，Lean 在所声明的规则下检查弦图等式。不存在的凝聚或对偶报告为受阻（obstructed），没有证明的义务保持未决。完整程序见 `examples/core_fibonacci_derivation.weyl` 与 `examples/symtft_closed_loop.weyl`。
 
 ## 类型即物理规则
 

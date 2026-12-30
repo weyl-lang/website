@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ArrowRight } from 'lucide-vue-next'
 import HeroPlayground from './HeroPlayground.vue'
+import { weylExamples } from '../data/examples'
 import { useLocale } from '../composables/useLocale'
 
 const { locale, pick, withBaseLocale } = useLocale()
@@ -26,18 +27,18 @@ const highlights = [
         link: '/docs/error-lattice',
       },
       {
-        title: { zh: '有理数上的微扰展开', en: 'Perturbation theory over ℚ' },
+        title: { zh: '有理数上的微扰展开与数据拟合', en: 'Perturbation theory over ℚ & data inference' },
         desc: {
-          zh: 'pCUT 与 Schrieffer–Wolff 展开以精确有理系数逐阶计算，由独立的精确对角化裁判核对，再以 dlog-Padé 外推。',
-          en: 'pCUT and Schrieffer–Wolff expansions are computed order by order with exact rational coefficients, cross-checked by an independent exact-diagonalization oracle, then extrapolated with dlog-Padé.',
+          zh: '支持有限簇与平移不变晶格上的 pCUT、算符 pCUT 与 Schrieffer–Wolff（含符号 H₀ 分母与 SU(2) 自旋流形），由独立裁判核对，再以 dlog-Padé 外推或对照实验数据做最小二乘与 AIC 模型比对。',
+          en: 'Runs pCUT, operator pCUT, and cluster/lattice Schrieffer–Wolff (including symbolic H₀ denominators and SU(2) spin manifolds) over ℚ, cross-checked by independent oracles, then extrapolated with dlog-Padé or fitted against experimental datasets with AIC comparison.',
         },
         link: '/docs/pcut-perturbation',
       },
       {
         title: { zh: '拓扑序与组合子', en: 'Topological order and combinators' },
         desc: {
-          zh: '量子双 D(G) 的任意子、Lagrangian 子群与凝聚由有限群数据计算。一行 gauge ℤ₂ 与手写的星算符、格面算符在正规形下验证相等。',
-          en: 'Anyons of the quantum double D(G), Lagrangian subgroups and condensation are computed from finite-group data. A one-line gauge ℤ₂ is checked equal in normal form to the explicit star and plaquette Hamiltonian.',
+          zh: '量子双 D(G) 的任意子、Lagrangian 子群、D(S₃) 边界相变与凝聚由有限群数据计算。一行 gauge ℤ₂ 与手写的星算符、格面算符在正规形下验证相等。',
+          en: 'Anyons of the quantum double D(G), Lagrangian subgroups, D(S₃) boundary transitions, and condensation are computed from finite-group data. A one-line gauge ℤ₂ is checked equal in normal form to the explicit star and plaquette Hamiltonian.',
         },
         link: '/docs/topological-order',
       },
@@ -73,16 +74,16 @@ const highlights = [
       {
         title: { zh: '受限的 LLM 调度', en: 'Bounded LLM scheduling' },
         desc: {
-          zh: '通过 MCP 切换文件、查询待证条件并提交调度计划。Rust 内核计算系数，重放时可导出验证结果。',
-          en: 'Use MCP to switch files, inspect obligations and schedule passes. The Rust kernel computes coefficients. Replay exports the verification results.',
+          zh: '通过 MCP 切换文件、查询待证条件并提交调度计划。Rust 内核计算系数，CLI 与 MCP 共享统一 VerificationRecord，重放可导出 v2 验证证据。',
+          en: 'Use MCP to switch files, inspect obligations and schedule passes. The Rust kernel computes coefficients, CLI and MCP share unified VerificationRecord entries, and replay exports v2 evidence.',
         },
         link: '/docs/llm-pass',
       },
       {
         title: { zh: 'Lean 证明', en: 'Proofs in Lean' },
         desc: {
-          zh: '含 for all 的命题翻译为 Lean 4 由内核检查。类型系统的 Exact 无干扰、算符定型、截断与保持性在 Lean 中对规则的模型证明。',
-          en: 'Claims with for all are translated to Lean 4 and checked by its kernel. Exact non-interference, operator typing, truncation and preservation are proven in Lean for models of the typing rules.',
+          zh: '含 for all 的命题、M7 扭曲量子双普查（D₄ 与 Q₈ 全部 146 个非恒等 S,T 对称性）、SW 代数证书及五个 Mathlib 语义桥均由 Lean 4 内核独立检查并审计公理。',
+          en: 'Universal claims, the M7 twisted-double census (all 146 nonidentity S,T symmetries across D₄ and Q₈), SW algebraic certificates, and five Mathlib semantic bridges are checked and axiom-audited by Lean 4.',
         },
         link: '/docs/lean-proving',
       },
@@ -143,7 +144,7 @@ const highlights = [
               class="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border text-sm font-medium no-underline transition-colors"
               style="background-color: var(--bg-card); border-color: var(--border-strong); color: var(--text-primary);"
             >
-              <span>{{ pick({ zh: '浏览 4 个示例', en: 'Browse Examples' }) }}</span>
+              <span>{{ pick({ zh: `浏览 ${weylExamples.length} 个示例`, en: `Browse ${weylExamples.length} Examples` }) }}</span>
             </a>
           </div>
         </div>

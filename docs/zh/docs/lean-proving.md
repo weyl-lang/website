@@ -123,7 +123,12 @@ theorem false_unit: REFUTED: the two sides differ in the model electric
 - 源码导入具体的 `WeylLib.<Mod>` 模块时，只纳入这些模块的传递 `WeylLib` 导入闭包，即每个模块的 `.lean` 文件及其 `.olean.hash`。因此修改无关模块（例如 `WeylLib/Scaling.lean`）不会使缓存失效，修改传递依赖则会。
 - 源码导入总模块 `WeylLib`，或根本不导入 `WeylLib` 模块时，对全部 `WeylLib` 文件求哈希。
 
-`lake env` 的解析结果（`lean` 可执行文件、`LEAN_PATH` 与 `LEAN_SRC_PATH`）每个项目只算一次并复用，之后的检查直接调用 `lean`，不再启动 `lake` 重新解析清单。解析失败时回退到 `lake env lean`。Lean 非正常退出且没有任何诊断时，结果报告为错误，绝不当作目标已闭合。
+`lake env` 的解析结果（`lean` 可执行文件、`LEAN_PATH` 与 `LEAN_SRC_PATH`）每个项目只算一次并复用，之后的检查直接调用 `lean`，不再启动 `lake` 重新解析清单。解析失败时回退到 `lake env lean`。Lean 非正常退出且没有任何诊断时，结果报告为错误，绝不当作目标已闭合。两个环境变量用于约束内核计算预算：
+
+- `WEYL_LEAN_TIMEOUT`：单次 Lean 运行超过该秒数后中止并记为检查失败（默认 `1800`，设为 `0` 表示不限时）。
+- `WEYL_LEAN_CATEGORY_WORK`：覆盖模范畴/扭曲量子双检查的默认内核工作量预算 `500000`；工作量按 $(r^3 + r^2 k^2)\varphi(n)$ 估算，其中 $r$ 为秩、$k$ 为非可逆单对象个数、$n$ 为分圆阶（例如完整的 $C_2 \times A_4$ 超出默认预算）。
+
+任何未证明的义务——例如引用假设、缺少完备性证明的解集，或在 Lean 证明不变量分离（`separated`）后仍保持 `open` 的物理局域幺正保持性——都会阻止整体验证报告 `pass`（使 `verification` 保持为 `inconclusive`，并将剩余义务列在 `exact.lean.open` 中）。
 
 `verify_batch` 把导入相同、彼此独立的生成文件放进同一个 Lean 进程。每个文件包在本批次唯一的命名空间中，形如 `WeylBatch_<pid>_<seq>_<i>`，因此不能引用同批其他文件的声明。以下两种文件单独检查：
 
@@ -200,9 +205,9 @@ pub fn check_theorem(
 
 当预算耗尽且未能闭合全部目标时，流水线不会静默失败，而是返回 `ClaimStatus::Unproved(report)`，并在报告中完整保留剩余 Lean 局部上下文与目标类型，供物理学家或形式化工程师无缝接手。
 
-## 格点算符定理与 `WeylLib`
+## 格点算符定理、M7 扭曲量子双、SW 证书与 Mathlib 语义桥
 
-关于格点模型算符的定理由 `weylc` 自己读取（`crates/weylc/src/gauge_model.rs`），走同样的几个阶段，只是把 ribbon 元素换成矩阵：作用在构型 `E → G` 上的算符是 `Matrix (E → G) (E → G) R`，Lean 内核可以在小格点上用 `decide +kernel` 直接算出来。
+关于格点模型算符的定理由 `weylc` 自己读取，走同样的几个阶段，只是把 ribbon 元素换成矩阵：作用在构型 `E → G` 上的算符是 `Matrix (E → G) (E → G) R`，Lean 内核可以在小格点上用 `decide +kernel` 直接算出来。
 
 | Weyl | Lean（`WeylLib.Gauge`） |
 | --- | --- |
@@ -239,13 +244,45 @@ structure Lattice.WellFormed (Λ : Lattice V E P) : Prop where
 格点算符证明有三点局限。首先，双侧比对只在极小的格点上进行：$\mathbb{Z}_2$ 用最小的柱面，阶为 3 到 8 的群用“一个顶点、一条自环边、一个面”，更大的群会直接报告为跳过。其次，`[A_v, T_l^K] = 0` 与 `[A_v, A_w^K] = 0` 只对体内顶点 `v` 成立，而定理语句不能把自由指标限制为 `v ∉ ∂Λ`，因此断言 `all terms of H commute` 只报告为“在实例上核验”，而非一般性证明。此外，上述证明由组合策略搜索之前先尝试的预录脚本给出，但预录脚本与其他提议一样不享有特权：最终只有 Lean 内核说了算。
 :::
 
-`WeylLib` 里还有一些无法从表层语法触达的定理：
+### M7 扭曲量子双认证与 8 阶群普查
+
+`WeylLib` 对无扭曲与扭曲有限群量子双 $D^\omega(G)$ 的辫结自等价、Lagrangian 代数输运及阻碍提供内核级认证：
+
+- **无扭曲与非阿贝尔提升（`DoubleLiftPartial.lean`、`DoubleLiftAbelian.lean`）。** 阿贝尔量子双认证显式张量器与边界代数映射；非阿贝尔无扭曲量子双把提升表示为群自同构、上闭链扭曲以及沿带不变配对的分裂阿贝尔正规子群的局部对偶（`DoubleLiftPartial`）之字。
+- **非指向扭曲量子双与阻碍（`TwistedMatrixLift.lean`、`TwistedMatrixDuality.lean`、`TwistedDoubleStabilizerCheck.lean`、`TwistedElectricOrbit.lean`）。** 对非指向扭曲量子双，内核以精确分圆纠缠子核验规范提升与双模对偶；`TwistedDoubleStabilizerCheck` 跨整个磁通块比较迹，即使在多维磁通块上也能排除保持电荷的非法置换。`TwistedElectricOrbit.electric_orbit_iff` 刻画了复线性辫结自等价可达的 Lagrangian 代数：它们恰好对应其相对模范畴在 $\mathbb{C}$ 上与原扭曲分次范畴幺半等价的边界。
+- **M7 普查结果。** 覆盖 $D_4$ 的全部 16 个上同调类与 $Q_8$ 的全部 8 个上同调类，Lean 内核以零未决、零反驳认证了**全部 146 个非恒等 $S, T$ 对称性**（`cargo test --locked -p weyl-lean order_eight_twisted_census -- --nocapture`）；强制矩阵测试另认证了 $S_3\,[3]$ 上的边界交换以及 $A_4\,[1]$ 上的 3 个规范提升（并反驳其余 4 个 $S, T$ 对称性）。
+
+### Phase 2（D15）Mathlib 语义桥
+
+为将可执行布尔校验器与有限检查器严格连接到 Mathlib 标准代数结构（全程零 `sorry`、仅依赖标准公理），`WeylLib` 提供了五个语义桥模块：
+
+| 语义桥模块 | 在 Mathlib 中认证的数学结构 |
+| --- | --- |
+| `WeylLib.AnomalyBridge` | 将通过检查的有限乘法表提升为 Mathlib `Group (Fin n)`，在 $\mathbb{Q}/\mathbb{Z}$ 上定义归一化 bar 复形，并证明非平凡上闭链的整链探测定理 |
+| `WeylLib.MetricGroupBridge` | 将 `WeylLib.MetricGroup.metric` / `lagrangian` 提升为 Mathlib `CommGroup`、$\mathbb{Q}/\mathbb{Z}$ 上的非退化拓扑自旋二次型以及玻色 Lagrangian `Subgroup` |
+| `WeylLib.ModularPositivityBridge` | 对 `ModularCheck` 的分圆约简与区间正性判定给出对照复单位根求值的端到端可靠性证明 |
+| `WeylLib.RealizeBridge` | 证明 `RealizeCheck` 的 Pauli 串多项式构成向 `Matrix (Fin N → ZMod 2) (Fin N → ZMod 2) ℂ` 的忠实 `*-代数` 同态，并在真实复矩阵上证明 Jordan–Wigner Majorana 与 CAR 关系 |
+| `WeylLib.CoreDiagramBridge` | 在有限维复希尔伯特空间 `finHilbDiagram` 中实例化 `LinearDaggerDiagram`（匕首辫结迹刚性幺半弦图演算） |
+
+### Schrieffer–Wolff 代数证书（`weyl-lean/src/sw.rs`）
+
+对于 `Matrix (Fin d) (Fin d) ℚ` 上的有限维精确有理 Schrieffer–Wolff 展开 $H(\varepsilon) = H_0 + \sum_{m \ge 1} \varepsilon^m H_m$，`weyl-lean/src/sw.rs` 生成导入 `WeylLib.SchriefferWolff.*`（`BlockDiagonalization`、`Homological`、`Unitary`、`PauliString`、`EffectiveHamiltonian`、`Spectrum` 等）的独立 Lean 4 证书。给定不受信任的候选矩阵 $(U_k, E_k)$，Lean 内核逐阶（$k = 1 \dots n$）独立核验：
+
+1. **块对角性**（`H₀ * E_k = E_k * H₀`）；
+2. **厄米性**（`IsSelfAdjoint E_k`）；
+3. **同调 / 纠缠方程**（$\mathrm{ad}_{H_0}(U_k) + E_k = \sum_{j=0}^{k-1} U_j H_{k-j} - \sum_{j=1}^{k-1} E_j U_{k-j}$）；
+4. **第 $k$ 阶幺正性**（$\sum_{j=0}^k U_j U_{k-j}^\top = 0$），并对全部生成定理执行 `#print axioms` 审计。
+
+### `WeylLib` 中的其他库定理
+
+`WeylLib` 里还有一些不直接从表层语法触达的定理：
 
 | 文件 | 内容 |
 | --- | --- |
 | `BoundaryDisk.lean` | `sector_character` 给出圆盘边界扇区的特征标公式 |
 | `Condensation.lean` | `compression_injective` 与 `channel_dimension` 分别处理端点算符的压缩和凝聚通道空间的维数 |
-| `DoubleFusion.lean` | `decomposition` 将量子双的有限维表示分解为简单子表示的直和 |
+| `DoubleFusion.lean` | `decomposition` 将量子双的有限维表示分解为简单子表示的直和；为 `DoubleRep G` 提供 `Topo.ModularCategory` 实例 |
+| `TwistedModular.lean` | 为 `Cohomology.TwistedDouble ω`（$\mathrm{Vec}_G^\omega$ 的 Drinfeld 中心）提供 `Topo.ModularCategory` 实例 |
 | `Twisted.lean` | 对任意阿贝尔子群 $H$ 与 2-上闭链 $\mu$，扭曲边界元满足四条边界条件（`twisted_boundary`，可作为内置定理调用） |
 | `DoubleCoset.lean` | `Sectors.card_sectors`：$\lvert K\backslash G/K\rvert \cdot \lvert K\rvert^2$ 等于满足 $a v b^{-1} = v$ 的三元组 $(a, b, v)$ 的个数（Burnside） |
 | `Duality.lean` | 对任意有限群，$D(G)$ 任意子的闭合带状算符对内部指标取迹后的产生/探测对偶：$P^a = \tfrac{\dim a}{\lvert G\rvert} S[M^a]$、$S[M^a] = \sum_b S_{ba} M^b$、$M^a = \lvert G\rvert \sum_b \overline{S_{ab}}\, P^b / \dim b$ |

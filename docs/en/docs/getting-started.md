@@ -22,8 +22,14 @@ High-order calculations such as multi-parameter pCUT, boundary condensation in t
 - **Untagged approximations.** Scripts reduce a series truncated at $O(x^{15})$, a dlog-Padé estimate of $x_c$ and a finite-size ED eigenvalue to the same bare floats.
 - **Shared code.** A check that reuses the derivation's stabilizer mapping or basis change catches typos, not errors in the mapping.
 
-::: info End-to-End Target
-Weyl v0.1 targets the **pure boundary phase transition of the $\mathbb{Z}_2$ toric code** on a rough–smooth cylinder in two stages. In **Stage A** ($\kappa_1 = \kappa_2 = 0$, the $J \to \infty$ projected limit), the compiler infers the boundary effective algebra from the topological-order types, runs pCUT to order 14 (remainder $O(x^{15})$), and verifies every rational coefficient against the exact Jordan–Wigner free-fermion solution. In **Stage B** (finite bulk gap $J \in \{1, 2\}$), it executes multi-particle pCUT in $(x, \kappa_1, \kappa_2)$ through total order 10, cross-checks against an independent double-double ED oracle, and extrapolates $(x_c, z\nu)$ via dlog-Padé.
+::: info End-to-End Workflows
+Weyl v0.1 ships end-to-end tested physics workflows spanning perturbation theory, experimental inference, topological boundaries, and formal certification:
+
+- **$\mathbb{Z}_2$ Toric Code boundary (Stage A & B):** 14th-order pCUT checked against exact free fermions at $\kappa_1 = \kappa_2 = 0$, and total-order-10 multi-parameter pCUT at $J \in \{1, 2\}$ cross-checked by double-double ED and dlog-Padé (`examples/toric_boundary.weyl`).
+- **$\mathrm{La}_2\mathrm{CuO}_4$ spin waves:** fourth-order square Hubbard SW exchange plus linear spin-wave theory fitted to $10\,\mathrm{K}$ and $295\,\mathrm{K}$ inelastic neutron data with AIC model comparison (`examples/la2cuo4_spin_wave.weyl`).
+- **$D(S_3)$ boundary transitions:** $\mathbb{Z}_3$, $\mathbb{Z}_2$, and trivial subgroup boundaries ($q = 2, 3, 6$) through pure orders 10/10/8 and total order 6 in $(x, \kappa)$, checked against Potts and $\mathbb{C}[S_3]$ edge ED (`examples/ds3_*_pcut.weyl`).
+- **Symbolic $\mathrm{SU}(2)$ spin manifolds & derivation chains:** exact rational-function denominators in $H_0$, spin-1 Kanamori dimers, chained SW → operator pCUT / `inverse_fourier` / multiscale SW (`examples/spin_symbolic_sw.weyl`, `examples/chained_operator.weyl`, `examples/multiscale_sw.weyl`).
+- **M7 Lean 4 certification:** kernel-checked twisted quantum-double symmetries (all 146 nonidentity $S, T$ symmetries across $D_4$ and $Q_8$), Core diagram traces, SW algebraic certificates, and Mathlib semantic bridges.
 :::
 
 ## Types Are Representations
@@ -52,9 +58,10 @@ ok: `examples/toric_boundary.weyl` passed all static checks
 # 2. Print the inferred type and error tag of every declaration
 $ weylc explain examples/toric_boundary.weyl
 
-# 3. Full pipeline: pCUT expansion, free-fermion and ED oracles, dlog-Padé extrapolation
+# 3. Full pipeline: pCUT/SW expansion, oracles, extrapolation, and data fits
 $ weylc run examples/toric_boundary.weyl
-$ weylc run examples/toric_boundary.weyl --order 8 --wall-minutes 30   # expand through at most order 8, with a shared 30-minute budget
+$ weylc run examples/toric_boundary.weyl --order 8 --wall-minutes 30   # cap expansion order and wall-clock budget
+$ weylc run --hide-effective examples/spin_symbolic_sw.weyl            # omit full effective operator (or --hide-observables)
 
 # 4. List the universal theorems and check one with the Lean 4 backend
 $ weylc theorem

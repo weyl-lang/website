@@ -97,12 +97,21 @@ H₀     : Hermitian operator, support {h@(-1,0), d, h, u, h@(0,1), d@(1,0), u@(
 V      : Hermitian operator, support {d, h}, exact
 H      : Hermitian operator, support {h@(-1,0), d, h, u, h@(0,1), d@(1,0), u@(1,0)}, exact
 H_eff  : Hermitian operator, support {h@(-1,0), d, h, u, h@(0,1), d@(1,0), u@(1,0)}, + O(x^15)
-E_bulk : positive integer, exact
+E_bulk : real number, exact
 e₀     : power series in (x) + O(x^15)
 ω      : power series in (x) + O(x^15)
 Δ      : power series in (x) + O(x^15)
 x_c    : real number ± σ (extrapolated: Epi{PadeSpread(dlog-Padé)})
-zν     : real number ± σ (extrapolated: Epi{PadeSpread(dlog-Padé)})`,
+zν     : real number ± σ (extrapolated: Epi{PadeSpread(dlog-Padé)})
+
+-- core theories
+theory SurfaceModel: 3 object(s), 7 generator(s), 0 rule(s), 0 derive(s)
+
+-- sources of error
+H_eff, e₀, ω, Δ:
+  truncation O(x^15) (form of the remainder only)
+x_c, zν:
+  extrapolation dlog-Padé (form of the remainder only)`,
       check: `$ weylc check examples/toric_boundary.weyl
 ok: \`examples/toric_boundary.weyl\` passed all static checks`,
       'dump-ir --emit sir': `$ weylc dump-ir --emit sir examples/toric_boundary.weyl
@@ -111,20 +120,24 @@ SirModel: Z₂ toric code with a rough boundary
     boundary ∂Λ [rough]: boundary of Λ at y = 0 with dangling edges d_i
     boundary ∂top [smooth]: smooth termination of Λ at y = W
   topo: D(ℤ₂) (group=ℤ₂, lagrangians=[{1, e}, {1, m}])
+  systems (1):
+    pauli_lattice (8 term template(s))
   term_templates (8):
     [H0] A: coeff=(-J) orbit=vertices(Λ) herm=Hermitian local=[X@(-1,0)[h] · X@(0,-1)[u] · X@(0,0)[h] · X@(0,0)[u]]
+    [H0] A: coeff=(-J) orbit=∂Λ herm=Hermitian local=[X@(-1,0)[h] · X@(0,0)[d] · X@(0,0)[h] · X@(0,0)[u]]
+    [H0] A: coeff=(-J) orbit=∂top herm=Hermitian local=[X@(-1,0)[h] · X@(0,-1)[u] · X@(0,0)[h]]
     [H0] B: coeff=(-J) orbit=bulk_plaquettes(Λ) herm=Hermitian local=[Z@(0,0)[h] · Z@(0,0)[u] · Z@(0,1)[h] · Z@(1,0)[u]]
     [H0] P: coeff=(-1) orbit=∂Λ herm=Hermitian local=[Z@(0,0)[d] · Z@(0,0)[h] · Z@(1,0)[d]]
     [V] σ^X_{d_i}: coeff=(-x) orbit=∂Λ herm=Hermitian ΔQ∈{-2, 2, 0} local=[X@(0,0)[d]]
     [V] σ^Z_{d_i}: coeff=(-κ₁) orbit=∂Λ herm=Hermitian ΔQ∈{-J, J} local=[Z@(0,0)[d]]
     [V] σ^Z_{h_i}: coeff=(-κ₂) orbit=∂Λ herm=Hermitian ΔQ∈{-2·J, 2·J, 0} local=[Z@(0,0)[h]]
 DeriveGraph (6 nodes, 8 edges):
-  [#0] pass=hir.lower_sir     state=Done    err=exact
-  [#1] pass=pcut.coeffs       state=Pending err=exact
-  [#2] pass=cluster.eval      state=Pending err=O(x^15)
-  [#3] pass=series.dlog_pade  state=Pending err=Epi{PadeSpread(dlog-Padé)}
-  [#4] pass=oracle.free_fermion state=Pending err=exact
-  [#5] pass=oracle.ed         state=Pending err=exact`,
+  [#0] pass=hir.lower_sir label=model state=Done err=exact params={"n_systems":1,"n_templates":8}
+  [#1] pass=pcut.coeffs label=H_eff_coeffs state=Pending err=exact params={"method":"pCUT","trunc":"O(x^15)"}
+  [#2] pass=cluster.eval label=H_eff state=Pending err=O(x^15) params={"alt_trunc":"O((x, κ₁, κ₂)^11)",…}
+  [#3] pass=series.dlog_pade label=x_c,zν state=Pending err=Epi{PadeSpread(dlog-Padé)} params={"method":"dlog-Padé","source":"Δ","targets":["x_c","zν"],"var":"x"}
+  [#4] pass=oracle.free_fermion label=compare_H_eff state=Pending err=exact params={"reference":"free fermions at κ₁ = κ₂ = 0",…}
+  [#5] pass=oracle.ed label=compare_H_eff state=Pending err=exact params={"height_w":2,"order":10,"precision":"double-double","size_l":12,…}`,
     },
   },
   {
@@ -188,14 +201,30 @@ expand H_eff ≔ pCUT of H around H₀
        in the sector where every conserved A_v, B_p equals +1`,
     outputs: {
       explain: `$ weylc explain examples/toric_gauge_combinators.weyl
+J          : positive integer, exact
+x          : real number, exact
+κ₁         : real number, exact
+κ₂         : real number, exact
+A          : Hermitian operator, support {h@(-1,0), d, h, u}, exact
+B          : Hermitian operator, support {h, u, h@(0,1), u@(1,0)}, exact
 bulk       : model on Λ, topological order D(ℤ₂), symmetry ℤ₂^(1), exact
+P          : Hermitian operator, support {d, h, d@(1,0)}, exact
 R          : model on Λ, topological order D(ℤ₂), symmetry ℤ₂^(1), ∂Λ condenses {1, e}, exact
+Hfix1      : Hermitian operator, support {h@(-1,0), d, h, u, h@(0,1), d@(1,0), u@(1,0)}, exact
 S          : model on Λ, topological order D(ℤ₂), symmetry ℤ₂^(1), ∂Λ condenses {1, m}, exact
+Hfix2      : Hermitian operator, support {h@(-1,0), d, h, u, h@(0,1), u@(1,0)}, exact
 H₀         : model on Λ, topological order D(ℤ₂), symmetry ℤ₂^(1), ∂Λ condenses {1, e}, exact
 H          : model on Λ, topological order D(ℤ₂) at x = 0, κ₁ = 0, κ₂ = 0, ∂Λ condenses {1, e}, exact
 H_explicit : Hermitian operator, support {h@(-1,0), d, h, u, h@(0,1), d@(1,0), u@(1,0)}, exact
 H_eff      : Hermitian operator, support {h@(-1,0), d, h, u, h@(0,1), d@(1,0), u@(1,0)}, + O(x^15)
-𝒟          : topological order condense {1, e₁e₂} in D(ℤ₂) ⊠ D(ℤ₂) with anyons {1, e₂, m₁m₂, m₁f₂}`,
+𝒟 : topological order condense {1, e₁e₂} in D(ℤ₂) ⊠ D(ℤ₂) with anyons {1, e₂, m₁m₂, m₁f₂}
+
+-- core theories
+theory SurfaceModel: 3 object(s), 7 generator(s), 0 rule(s), 0 derive(s)
+
+-- sources of error
+H_eff:
+  truncation O(x^15) (form of the remainder only)`,
       check: `$ weylc check examples/toric_gauge_combinators.weyl
 ok: \`examples/toric_gauge_combinators.weyl\` passed all static checks`,
     },
@@ -263,12 +292,34 @@ theorem for all G, K :  [A_v^K, T_l^K] = 0
         falsify on G ∈ {ℤ₂, S₃, D₄}                    -- 一般命题，交 Lean 后端`,
     outputs: {
       explain: `$ weylc explain examples/quantum_double_boundary.weyl
-L₊^g  : real number, exact
-L₋^g  : real number, exact
-T^h   : real number, exact
-A_v^g : real number, exact
-A_v   : integer, exact
-A_v^K : integer, exact`,
+Unverified model data from Rust. Run \`weylc run\` for Lean checks.
+claim 1: A_v^g : unitary
+  for every G: not established here; a general statement needs a theorem
+  computed exactly on: S₃
+claim 2: g ↦ A_v^g : representation of G
+  for every G: not established here; a general statement needs a theorem
+  computed exactly on: S₃
+claim 3: A_v : projector
+  for every G: the average of the unitary representation \`A_v^g\` over \`G\` is a Hermitian projector (given claim 2, claim 1)
+  computed exactly on: S₃
+claim 4: B_p : projector
+  for every G: a projector onto a set of configurations, by construction
+  computed exactly on: S₃
+claim 5: A_v^K : projector
+  for every G: the average of the unitary representation \`A_v^g\` over \`K\` is a Hermitian projector (given claim 2, claim 1)
+  computed exactly on: S₃ (all 6 choices of the subgroup)
+claim 6: T_l^K : projector
+  for every G: a sum of the orthogonal projectors \`T^h\` over distinct elements
+  computed exactly on: S₃ (all 6 choices of the subgroup)
+claim 7: all terms of H commute
+  for every G: not established here; a general statement needs a theorem
+  computed exactly on: S₃ (all 6 choices of the subgroup)
+claim 8: ∂Λ condenses 𝒜(K) : Lagrangian algebra of 𝒞
+  for every G: not established here; a general statement needs a theorem
+  computed exactly on: S₃ (all 6 choices of the subgroup)
+claim 9: dim ground space on a cylinder with boundaries K, K′ = Σ_{a} n_a(K) n_a(K′)
+  for every G: not established here; a general statement needs a theorem
+  computed exactly on: S₃ (all 6 choices of the subgroup)`,
       check: `$ weylc check examples/quantum_double_boundary.weyl
 ok: \`examples/quantum_double_boundary.weyl\` passed all static checks`,
     },
@@ -445,32 +496,32 @@ ok: \`examples/ribbon_boundary.weyl\` passed all static checks`,
   },
   {
     id: 'hubbard-sw',
-    filename: 'hubbard_dimer_minimal.weyl',
-    badge: { zh: 'Schrieffer–Wolff & 独立裁判', en: 'Schrieffer–Wolff & Independent Oracle' },
+    filename: 'examples/hubbard_dimer_sw.weyl',
+    badge: { zh: 'Schrieffer–Wolff & 对称约化', en: 'Schrieffer–Wolff & Symmetry Reduction' },
     title: {
-      zh: 'Hubbard 二聚体的超交换：Schrieffer–Wolff 展开',
-      en: 'Superexchange in the Hubbard Dimer by a Schrieffer–Wolff Expansion',
+      zh: 'Hubbard 二聚体的超交换：对称约化 Schrieffer–Wolff 展开',
+      en: 'Superexchange in the Hubbard Dimer: Symmetry-Reduced Schrieffer–Wolff',
     },
     tagline: {
-      zh: '一条 `expand` 语句给出到 t⁴ 的有效哈密顿量，并由不共享代码的 Fock 空间裁判核对。',
-      en: 'One `expand` statement gives the effective Hamiltonian through t⁴, checked by a Fock-space oracle that shares no code with it.',
+      zh: '按有限群 𝒢 与自旋转动 𝒮 自动约化有效哈密顿量，并由不共享代码的 Fock 空间裁判核对。',
+      en: 'Reduces the effective Hamiltonian under finite symmetry 𝒢 and SU(2) spin rotations 𝒮, checked by an independent Fock-space oracle.',
     },
     physicsSummary: {
-      zh: '两格点 Hubbard 模型在 U 为单位下对跃迁 t 展开：二阶给出超交换 J = 4t²/U，四阶重现精确单重态能量的展开。',
-      en: 'The two-site Hubbard model expanded in the hopping t with U as the unit: second order gives the superexchange J = 4t²/U and fourth order reproduces the exact singlet energy.',
+      zh: '两格点 Hubbard 模型在 U 为单位下对跃迁 t 展开：展开仅存储 𝒢 轨道代表元，输出 7 个不变算符基及 P₀ 多重态计数，四阶重现精确单重态能量。',
+      en: 'Two-site Hubbard model expanded in t with U = 1: stores only 𝒢 orbit representatives, reports 7 invariant operators and P₀ spin multiplets, and reproduces the exact singlet energy through t⁴.',
     },
     hamiltonianTex:
       'H = U \\sum_i n_{i\\uparrow} n_{i\\downarrow} - t \\sum_{\\sigma} \\left( c^\\dagger_{1\\sigma} c_{2\\sigma} + \\mathrm{h.c.} \\right), \\qquad H_{\\mathrm{eff}} = e^{S} H e^{-S}',
     highlights: {
       zh: [
-        '费米子表达式的厄米性与对易声明由精确的 CAR 正规序判定',
-        '静态检查展开前提：有限簇、H₀ 系数为数、V 对小参数线性（T-SW）',
-        '`compare … with exact spectrum` 在模算术下逐对称块核对块对角性与 Tr Hᵏ',
+        '费米子表达式的厄米性、对称不变性与对易声明由精确 CAR 正规序与有限群闭包判定',
+        '按 𝒢（8 阶）与自旋转动 𝒮 自动约化有效算符，并给出基态空间 P₀ 的多重态分解',
+        '`compare … with exact spectrum` 在模算术下逐流形核对块对角性、加权迹与劈裂矩',
       ],
       en: [
-        'Hermiticity and commutator claims on fermion expressions are decided by exact CAR normal ordering',
-        'Static premises of the expansion: finite cluster, numeric H₀, V linear in the small parameter (T-SW)',
-        '`compare … with exact spectrum` checks block diagonality and Tr Hᵏ sector by sector in modular arithmetic',
+        'Hermiticity, symmetry invariance, and commutators are decided by exact CAR normal ordering and finite-group closure',
+        'Reduces H_eff over 𝒢 (order 8) and SU(2) spin rotations 𝒮, counting couplings on P₀',
+        '`compare … with exact spectrum` checks block diagonality, weighted traces, and splitting moments in modular arithmetic',
       ],
     },
     source: `model  Hubbard dimer: superexchange by a Schrieffer-Wolff expansion
@@ -480,36 +531,254 @@ given  Λ : open chain of 2 sites
 given  c↑, c↓ : fermion on vertices(Λ)
 given  U : energy
 given  t : small parameter
+given  𝒢 : symmetry generated by P, S
+       with P : (c↑_i, c↓_i) ↦ (c↑_{3−i}, c↓_{3−i}),
+            S : (c↑_i, c↓_i) ↦ (c↓_i, − c↑_i)
+given  𝒮 : spin rotations of (c↑, c↓)
 
 define H₀ ≔ U Σ_i c↑†_i c↑_i c↓†_i c↓_i
 define V  ≔ − t Σ_i (c↑†_i c↑_{i+1} + c↑†_{i+1} c↑_i + c↓†_i c↓_{i+1} + c↓†_{i+1} c↓_i)
 define H  ≔ H₀ + V
 
 claim  H : Hermitian
+claim  H : invariant under 𝒢
+claim  H : invariant under 𝒮
 claim  [c↑†_i c↑_i c↓†_i c↓_i, c↑†_i c↑_i] = 0
 
 expand H_eff ≔ SW of H around H₀ to O(t⁵)
 
 compare H_eff with exact spectrum`,
     outputs: {
-      explain: `$ weylc explain hubbard_dimer_minimal.weyl
+      explain: `$ weylc explain examples/hubbard_dimer_sw.weyl
 U     : real number, exact
 t     : real number, exact
 H₀    : Hermitian operator, support {i}, exact
 V     : Hermitian operator, support {i, i@(1,0)}, exact
 H     : Hermitian operator, support {i, i@(1,0)}, exact
-H_eff : Hermitian operator, support {i, i@(1,0)}, + O(t^5)`,
-      check: `$ weylc check hubbard_dimer_minimal.weyl
-ok: \`hubbard_dimer_minimal.weyl\` passed all static checks`,
-      'run': `$ weylc run hubbard_dimer_minimal.weyl
+H_eff : Hermitian operator, support {i, i@(1,0)}, + O(t^5)
+
+-- core theories
+theory SurfaceModel: 2 object(s), 5 generator(s), 0 rule(s), 0 derive(s)
+
+-- sources of error
+H_eff:
+  truncation O(t^5) (form of the remainder only)`,
+      check: `$ weylc check examples/hubbard_dimer_sw.weyl
+ok: \`examples/hubbard_dimer_sw.weyl\` passed all static checks`,
+      run: `$ weylc run examples/hubbard_dimer_sw.weyl
 model: Hubbard dimer: superexchange by a Schrieffer-Wolff expansion
 sir: 0 term template(s), 3 derive node(s)
-fermion cluster: 4 mode(s), perturbation in (t)
+cluster [H_eff]: 4 fermion mode(s), 0 boson mode(s), 0 spin(s), perturbation in (t)
 H_eff = H₀ + … through total order 4:
   t · [−c↑†_1 c↑_2 − c↑†_1 c↓†_1 c↑_1 c↓_2 + …]
   t² · [−2 c↑†_1 c↓†_1 c↑_1 c↓_1 − 2 c↑†_1 c↓†_1 c↑_2 c↓_2 + 2 c↑†_1 c↓†_2 c↑_1 c↓_2 − …]
   t⁴ · [8 c↑†_1 c↓†_1 c↑_1 c↓_1 + 8 c↑†_1 c↓†_1 c↑_2 c↓_2 − 8 c↑†_1 c↓†_2 c↑_1 c↓_2 + …]
-verdict [oracle.sw_spectrum]: Pass`,
+  reduced by 𝒢 (order 8), 7 invariant operators:
+  expanded on orbit representatives of 𝒢 (largest operator stored: 8 terms)
+    O1 = c↑†_1 c↑_2 + c↓†_1 c↓_2 + c↑†_2 c↑_1 + c↓†_2 c↓_1
+    …
+    O7 = c↑†_1 c↓†_2 c↓_1 c↑_2 + c↓†_1 c↑†_2 c↑_1 c↓_2
+  on P₀ (9 states = 2·0 ⊕ 2·½ ⊕ 1 under 𝒮) the symmetry allows 7 independent couplings; H_eff uses 3
+  t · [−O1 − O2 − 2 O3]
+  t² · [−2 O4 − 2 O5 + 2 O6 − 2 O7]
+  t⁴ · [8 O4 + 8 O5 − 8 O6 + 8 O7]
+SW checks cover modular trace identities and splitting moments on the sampled parameter rays and H₀ manifolds.
+verdict [oracle.sw_spectrum]: Pass
+error budget of H_eff:
+  truncation O(t^5) (form of the remainder only)
+  no bound on the total`,
+    },
+  },
+  {
+    id: 'spin-symbolic-sw',
+    filename: 'examples/spin_symbolic_sw.weyl',
+    badge: { zh: '符号 H₀ & SU(2) 流形', en: 'Symbolic H₀ & SU(2) Manifold' },
+    title: {
+      zh: '符号分母 SW 与低能 SU(2) 自旋流形提取',
+      en: 'Symbolic-Denominator SW & Low-Energy SU(2) Spin Manifold',
+    },
+    tagline: {
+      zh: '不代入数值 U，在分母中保留精确符号，由 `spin_manifold` 投影并验证 J₂ = 4/U 与 J₄ = −16/U³。',
+      en: 'Keep U symbolic in SW denominators, project onto the N = 2 SU(2) manifold with `spin_manifold`, and verify J₂ = 4/U and J₄ = −16/U³.',
+    },
+    physicsSummary: {
+      zh: '在排斥区（参考点 U = 3）投影出 4 维低能自旋流形（单重态 + 三重态），自动记录定义域 U > 0、U ≠ 0 并精确核验二阶与四阶 S₁·S₂ 耦合与迹矩。',
+      en: 'Selects the 4-state repulsive ground manifold (singlet + triplet) at reference U = 3, tracks the domain U > 0, U ≠ 0, and verifies exact rational-function S₁·S₂ couplings and trace moments.',
+    },
+    hamiltonianTex:
+      'J_2(U) = \\frac{4}{U}, \\qquad J_4(U) = -\\frac{16}{U^3}, \\qquad \\operatorname{Tr}(M^2)_{t^4} = J_2^2',
+    highlights: {
+      zh: [
+        '在 `H₀` 中保留符号 `U`，无需先设 `units U = 1`',
+        '`spin_manifold(H_eff, 2, U, 3)` 给出精确有理函数系数与形式有效域（`U > 0`、`U ≠ 0`）',
+        '`spin_dot` 与 `spin_moment` 支持直接写精确等式 `claim J2 = 4/U`、`claim T4 = J2²`',
+      ],
+      en: [
+        'Keeps `U` symbolic in `H₀` without setting `units U = 1`',
+        '`spin_manifold(H_eff, 2, U, 3)` extracts exact rational-function blocks and records domain conditions (`U > 0`, `U ≠ 0`)',
+        '`spin_dot` and `spin_moment` support executable exact claims such as `claim J2 = 4/U` and `claim T4 = J2²`',
+      ],
+    },
+    source: `model  Half-filled Hubbard dimer in the repulsive regime
+
+given  Λ : open chain of 2 sites
+given  c↑, c↓ : fermion on vertices(Λ)
+given  U : real
+given  t : small parameter
+given  𝒮 : spin rotations of (c↑, c↓)
+
+define H₀ ≔ U Σ_i c↑†_i c↑_i c↓†_i c↓_i
+define V  ≔ − t Σ_i (c↑†_i c↑_{i+1} + c↑†_{i+1} c↑_i + c↓†_i c↓_{i+1} + c↓†_{i+1} c↓_i)
+define H  ≔ H₀ + V
+claim  H : invariant under 𝒮
+expand H_eff ≔ SW of H around H₀ to O(t⁵)
+define M ≔ spin_manifold(H_eff, 2, U, 3)
+define J2 ≔ spin_dot(M, 1, 2)
+define J4 ≔ spin_dot(M, 1, 4)
+define T4 ≔ spin_moment(M, 2, 4)
+claim  J2 = 4/U
+claim  J4 = −16/U³
+claim  T4 = J2²
+compare H_eff with exact spectrum`,
+    outputs: {
+      run: `$ weylc run --hide-effective examples/spin_symbolic_sw.weyl
+model: Half-filled Hubbard dimer in the repulsive regime
+sir: 0 term template(s), 4 derive node(s)
+cluster [H_eff]: 4 fermion mode(s), 0 boson mode(s), 0 spin(s), perturbation in (t)
+M from H_eff at N=2, order 4: 4 states, 2 SU(2) matrix units
+  2S=0: 1 copies, metric diag(1/2)
+  2S=2: 1 copies, metric diag(1)
+  reference U = 3
+  requires U ≠ 0
+  requires U > 0
+  powers in (t)
+  powers [0], coefficients of (S₁·S₂)^k: [0, 0]
+  powers [1], coefficients of (S₁·S₂)^k: [0, 0]
+  powers [2], coefficients of (S₁·S₂)^k: [-1/U, 4/U]
+  powers [4], coefficients of (S₁·S₂)^k: [4/U^3, -16/U^3]
+J2 = 4/U (exact coefficient)
+J4 = -16/U^3 (exact coefficient)
+T4 = 16/U^2 (exact coefficient)
+SW checks cover modular trace identities and splitting moments on the sampled parameter rays and H₀ manifolds.
+verdict [oracle.sw_spectrum]: Pass
+verdict [3 exchange coefficient claims]: Pass
+error budget of H_eff:
+  truncation O(t^5) (form of the remainder only)
+  no bound on the total`,
+      explain: `$ weylc explain examples/spin_symbolic_sw.weyl
+U     : real number, exact
+t     : real number, exact
+H₀    : Hermitian operator, support {i}, exact
+V     : Hermitian operator, support {i, i@(1,0)}, exact
+H     : Hermitian operator, support {i, i@(1,0)}, exact
+H_eff : Hermitian operator, support {i, i@(1,0)}, + O(t^5)
+M     : Hermitian operator, support {i, i@(1,0)}, + O(t^5)
+J2    : real number, exact
+J4    : real number, exact
+T4    : real number, exact
+
+-- core theories
+theory SurfaceModel: 2 object(s), 9 generator(s), 0 rule(s), 0 derive(s)
+
+-- sources of error
+H_eff, M:
+  truncation O(t^5) (form of the remainder only)`,
+      check: `$ weylc check examples/spin_symbolic_sw.weyl
+ok: \`examples/spin_symbolic_sw.weyl\` passed all static checks`,
+    },
+  },
+  {
+    id: 'la2cuo4-spin-wave',
+    filename: 'examples/la2cuo4_spin_wave.weyl',
+    badge: { zh: '晶格 SW & 实验反演', en: 'Lattice SW & Data Inference' },
+    title: {
+      zh: 'La₂CuO₄ 自旋波：四阶 Hubbard 展开、最小二乘反演与 AIC 模型比对',
+      en: 'La₂CuO₄ Spin Waves: 4th-Order Lattice SW, Least-Squares Fit & AIC Comparison',
+    },
+    tagline: {
+      zh: '从半满正方 Hubbard 晶格自动推导四阶自旋交换与环交换，拟合 10 K / 295 K 中子散射数据并与二阶最近邻模型作 AIC 比对。',
+      en: 'Derives 4th-order square-lattice Hubbard exchange and ring exchange, fits 10 K and 295 K neutron data, and compares against 2nd-order exchange by ΔAIC.',
+    },
+    physicsSummary: {
+      zh: '在周期正方晶格上以连通团簇 SW 算至 t⁴/U³，通过 spin_wave_dispersion 拟合 Coldea 等人的非弹性中子散射数据，在 10 K 给出 (t, U) = (0.306, 2.294) eV 且 ΔAIC = 31.84 支持四阶模型。',
+      en: 'Runs linked-cluster SW on the periodic square lattice through t⁴/U³, fits Coldea et al. inelastic neutron data via spin_wave_dispersion, obtaining (t, U) = (0.306, 2.294) eV at 10 K with ΔAIC = 31.84 favoring 4th order.',
+    },
+    hamiltonianTex:
+      '(t, U)_{10\\,\\mathrm{K}} = (0.306,\\, 2.294)\\,\\mathrm{eV}, \\qquad \\Delta\\mathrm{AIC} = 31.84',
+    highlights: {
+      zh: [
+        '平移不变正方晶格上的连通团簇 SW（20 个对称等价团簇，最大 5 格点）并由独立有限片裁判核验',
+        '支持带物理单位的数据表（`rlu`、`meV` 与 `units U = 1 eV`）及最小二乘参数区间估计',
+        '`compare ω against ω_nn` 同时给出纯实验误差与含理论截断诊断两种口径的 ΔAIC 判定',
+      ],
+      en: [
+        'Linked-cluster SW on the periodic square lattice (20 symmetry-inequivalent clusters up to 5 sites), verified by the independent finite-patch oracle',
+        'Supports unit-bearing datasets (`rlu`, `meV` with `units U = 1 eV`) and profile-χ² least-squares intervals',
+        '`compare ω against ω_nn` reports ΔAIC both with data uncertainty alone and with theory truncation diagnostics',
+      ],
+    },
+    source: `model  La₂CuO₄ spin waves from the half-filled square Hubbard model
+
+units  U = 1 eV
+given  Λ : square lattice on a torus (L by M)
+given  c↑, c↓ : fermion on vertices(Λ)
+given  U : energy
+given  t : small parameter
+given  𝒮 : spin rotations of (c↑, c↓)
+
+define H₀ ≔ U Σ_i c↑†_i c↑_i c↓†_i c↓_i
+define V  ≔ − t Σ_⟨i,j⟩ (c↑†_i c↑_j + c↑†_j c↑_i + c↓†_i c↓_j + c↓†_j c↓_i)
+define H  ≔ H₀ + V
+
+claim  H : Hermitian
+
+expand H_eff ≔ SW of H around H₀ to O(t⁵)
+
+expand H_nn ≔ SW of H around H₀ to O(t³)
+compare H_eff with exact spectrum
+
+define ω ≔ spin_wave_dispersion(H_eff, 118/100)
+define ω_nn ≔ spin_wave_dispersion(H_nn, 118/100)
+
+given LCO_K10 : data from "la2cuo4_spin_wave_10k.dat" with columns kx in rlu, ky in rlu, E ± sigma in meV
+given LCO_K295 : data from "la2cuo4_spin_wave_295k.dat" with columns kx in rlu, ky in rlu, E ± sigma in meV
+
+estimate (t, U) from ω with E of LCO_K10 by least squares
+estimate (t, U) from ω with E of LCO_K295 by least squares
+compare ω against ω_nn with E of LCO_K10 at U = 22/10
+compare ω with E of LCO_K10 at t = 3/10, U = 22/10 within 2σ`,
+    outputs: {
+      run: `$ weylc run --hide-effective examples/la2cuo4_spin_wave.weyl
+model: La₂CuO₄ spin waves from the half-filled square Hubbard model
+sir: 0 term template(s), 9 derive node(s)
+lattice [H_eff]: 2 fermion mode(s), 0 boson mode(s), 0 spin(s) per site, perturbation in (t); linked clusters on a periodic box of 6×6 cells
+lattice [H_nn]: 2 fermion mode(s), 0 boson mode(s), 0 spin(s) per site, perturbation in (t); linked clusters on a periodic box of 4×4 cells
+SW checks cover modular trace identities and splitting moments on the sampled parameter rays and H₀ manifolds.
+verdict [oracle.sw_spectrum]: Pass
+verdict [infer.least_squares]: Pass
+verdict [infer.least_squares]: Pass
+verdict [compare.models]: Pass
+verdict [compare.data]: Pass
+data: ω against E of LCO_K10 (5 row(s) of la2cuo4_spin_wave_10k.dat, sha256 e410c8962dc2): χ² = 4.531 with the uncertainty of the data (p = 4.757e-1), 0.022 with the theory diagnostic added (p = 1.000e0); consistent at 2σ
+models: ω against ω_nn with E of LCO_K10 (5 row(s) of la2cuo4_spin_wave_10k.dat, sha256 e410c8962dc2): ΔAIC is 31.844 with the uncertainty of the data and 12.441 with the theory diagnostics added; AIC prefers ω (threshold ΔAIC ≥ 4)
+estimate: t = 0.306194 in [0.289605, 0.342411] at 2σ; U = 2.294253 in [1.933477, 3.077268] at 2σ from ω against E of LCO_K10: χ² = 3.155 over 3 degree(s) of freedom; consistent at 2σ
+estimate: t = 0.333925 in [0.292168, 0.512855] at 2σ; U = 2.983945 in [2.105954, 7.733672] at 2σ from ω against E of LCO_K295: χ² = 0.495 over 3 degree(s) of freedom; consistent at 2σ`,
+      explain: `$ weylc explain examples/la2cuo4_spin_wave.weyl
+U                 : real number, exact
+t                 : real number, exact
+H₀                : Hermitian operator, support {i}, exact
+V                 : Hermitian operator, support {i, j}, exact
+H                 : Hermitian operator, support {i, j}, exact
+H_eff             : Hermitian operator, support {i, j}, + O(t^5)
+H_nn              : Hermitian operator, support {i, j}, + O(t^3)
+ω                 : real number + O(t^5)
+ω_nn              : real number + O(t^3)
+t @ E of LCO_K10  : real number ± σ (extrapolated: Epi{TruncationAt(t^5), least squares against E of LCO_K10})
+U @ E of LCO_K10  : real number ± σ (extrapolated: Epi{TruncationAt(t^5), least squares against E of LCO_K10})
+t @ E of LCO_K295 : real number ± σ (extrapolated: Epi{TruncationAt(t^5), least squares against E of LCO_K295})
+U @ E of LCO_K295 : real number ± σ (extrapolated: Epi{TruncationAt(t^5), least squares against E of LCO_K295})`,
+      check: `$ weylc check examples/la2cuo4_spin_wave.weyl
+ok: \`examples/la2cuo4_spin_wave.weyl\` passed all static checks`,
     },
   },
   {
@@ -633,7 +902,10 @@ t    : real number, exact
 H_ph : Hermitian operator, support {i}, exact
 H_g  : Hermitian operator, support {i}, exact
 H_K  : Hermitian operator, support {i, i@(1,0)}, exact
-H    : Hermitian operator, support {i, i@(1,0)}, exact`,
+H    : Hermitian operator, support {i, i@(1,0)}, exact
+
+-- core theories
+theory SurfaceModel: 2 object(s), 5 generator(s), 0 rule(s), 0 derive(s)`,
       check: `$ weylc check examples/holstein_majorana_algebra.weyl
 ok: \`examples/holstein_majorana_algebra.weyl\` passed all static checks`,
     },

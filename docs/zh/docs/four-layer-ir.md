@@ -17,7 +17,7 @@ order: 4
 | KIR | 扁平的项流：定长头部 + 素数域系数 + 单项式字节串 | `TermHeader`、`Stream<F>`、`KirOp` | 用 CRT 重建出有理系数后，生成 TIR |
 | TIR | 与符号无关的数值内核：矩阵向量乘、仿射映射、级数表 | `TirKernel` | 由 `weyl-tir` 参考求值器执行，或通过 `weyl-ffi` 导出 |
 
-验证用的裁判（`weyl-oracle`）不走 SIR → KIR 这条路。它直接从 HIR 读取原始哈密顿量，自己构造 `TirKernel::MatVec` 做精确对角化，再把结果（`Verdict`、`OracleDiag`）交给 Pass Manager。这样展开代码里的错误不会同时出现在被检查方和检查方。
+验证用的裁判（`weyl-oracle`）与符号推导 pass（`weyl-cas`、`weyl-series`、`weyl-egraph`、`weyl-symtft`）严格隔离：Pauli 精确对角化（`oracle.ed`）读取直接 HIR 降级并自行构造 `TirKernel::MatVec`，量子双检验（`oracle.double`）读取共享的 `sir.cylinder` 与有限环提交，`oracle.sw_spectrum` 则在 `weyl-oracle` 中独立完成有限片晶格 SW 装配核验。所有结论以类型化的 `VerificationRecord` 传回 Pass Manager，从而展开代码里的错误不会同时出现在被检查方和检查方。
 
 ## HIR 与 SIR
 
@@ -113,30 +113,35 @@ pub enum TirKernel {
 
 ## 工作区的 21 个 crate
 
-工作区有 21 个 crate，其中 `weylc` 同时提供库和可执行文件，其余为库。依赖只能从上层指向下层，`cargo xtask check-layers` 读取 `cargo metadata` 检查这一点；同层之间只允许少数明确列出的依赖（例如 `weyl-series → weyl-cas`）。
+工作区包含 21 个编译器 crate（另有 `xtask`）。`weylc` 同时提供库和唯一的可执行文件，其余为库。依赖只能从上层指向下层，同层之间仅允许少数明确列出的边（如 `weyl-series → weyl-cas`、`weyl-oracle → weyl-tir`）。`cargo run -p xtask -- check-layers` 通过 `cargo metadata` 检查七层无环依赖，并额外强制执行以下隔离边界：
+
+- `weyl-oracle`（含普通依赖与 dev 依赖）永不依赖 `weyl-cas`、`weyl-series`、`weyl-egraph` 或 `weyl-symtft`。
+- `weyl-mcp` 独立于 `weyl-hir`，`weyl-symtft` 独立于 `weyl-sir`。
+- `weyl_sir::hir` 仅限于 `weyl-sir`、`weyl-hir` 与 `weyl-models` 内访问，且 `weylc` 从不读取语法树（`SyntaxNode`、`SyntaxKind`、`SyntaxToken`）。
+- `weyl-series`、`weyl-oracle` 与 `weyl-egraph` 的运行时依赖不包含 `weyl-topo`（其拓扑序数据生成器仅由 `weyl-models`、`weyl-symtft`、`weyl-lean` 与 `weylc` 读取）。
 
 | 层 | Crate | 职责 |
 | --- | --- | --- |
-| 0 | `weyl-num` | 有理数、大整数、63 位素数域、CRT、Wang 有理重建、double-double、分圆数 |
-| 0 | `weyl-syntax` | 词法、递归下降解析、`rowan` 无损语法树 |
+| 0 | `weyl-num` | 有理数、大整数、63 位素数域、CRT、Wang 有理重建、double-double、分圆数、单变量求根、共享 Jacobi 本征求解器 |
+| 0 | `weyl-syntax` | 词法、递归下降解析、`rowan` 无损语法树、格式化器、诊断系统 |
 | 1 | `weyl-canonical` | 分次代数正规形：Pauli、费米子、玻色子、Majorana、自旋 $S$、$\mathbb{Z}_N$ 仲费米子 |
 | 1 | `weyl-group` | 有限群、特征标表、点群、阿贝尔任意子数据、稳定子形式 |
-| 1 | `weyl-topo` | 量子双 $D(G)$、融合范畴、群上同调、带状算符方程、张量网络 |
-| 2 | `weyl-types` | 类型检查、算符类型、误差标签、对称性 |
+| 1 | `weyl-topo` | 量子双 $D(G)$、融合范畴、群上同调、带状算符方程、张量网络、无 Lean 依赖的提升见证搜索（`weyl-topo::lift`） |
+| 2 | `weyl-types` | 类型检查、算符类型、误差标签、对称性、反常拉回、统一 `VerificationRecord` |
 | 2 | `weyl-rep` | 群作用、表示环与融合环、精确 SU(2) 重耦合、小群 |
-| 3 | `weyl-sir` | 类型化声明、单胞、晶格、符号模型与参数多项式 |
+| 3 | `weyl-sir` | 类型化声明、单胞、晶格、符号模型（含 `CylinderModel`）、推导计划与参数多项式 |
 | 3 | `weyl-core` | Core 演算：理论、重写规则、变换、推导、实现及其检查器 |
 | 3 | `weyl-models` | 精确模型读取器（规范、上同调、弦网、张量）与模序 |
 | 3 | `weyl-hir` | HIR 精化、物理类型检查、宏展开及 HIR → SIR 翻译 |
 | 4 | `weyl-cas` | KIR 项流、排序合并、外存溢写、有限域重建 |
-| 4 | `weyl-series` | pCUT、团簇展开、Schrieffer–Wolff、截断级数、dlog-Padé |
+| 4 | `weyl-series` | pCUT、epCUT、团簇展开、Schrieffer–Wolff、截断级数、dlog-Padé |
 | 4 | `weyl-egraph` | 基于 `egg` 的 SIR 等式饱和 |
 | 4 | `weyl-symtft` | 为 Core 声明计算凝聚、对偶、融合载体与反常拉回 |
-| 5 | `weyl-tir` | TIR 定义与参考求值器 |
-| 5 | `weyl-oracle` | 独立裁判：稳定子约化 ED、自由费米子精确解、残差拟合 |
+| 5 | `weyl-tir` | TIR 定义、统一稀疏内核与参考求值器 |
+| 5 | `weyl-oracle` | 独立裁判：稳定子约化 ED、自由费米子精确解、SW 谱核验、有限片晶格 SW 装配与量子双检验 |
 | 5 | `weyl-ffi` | C ABI、PyO3 与可选的外部库 |
 | 6 | `weyl-mcp` | MCP 协议、动作的 JSON Schema 校验、遥测、重放日志 |
-| 6 | `weyl-lean` | 把 Weyl 声明翻译为 Lean 4 目标，反例预检 |
+| 6 | `weyl-lean` | 将 Weyl 声明与证书（ribbon、模范畴、Core、SW）翻译为 Lean 4，反例预检 |
 | 6 | `weylc` | 编译驱动、Pass Manager、默认调度器、命令行 |
 
 `weylc` 的驱动和 Pass Manager 放在库里，`main.rs` 只做子命令分发（`check`、`fmt`、`dump-ir`、`explain`、`run`、`mcp`、`replay`、`export-ed`、`theorem`、`diagram`、`sched-eval` 与 `sdp`）。MCP 服务由 `weylc mcp` 启动，集成测试直接调用驱动库。

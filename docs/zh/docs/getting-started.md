@@ -22,8 +22,14 @@ Weyl 是一门面向理论凝聚态与数学物理的编译型声明式领域特
 - **近似不加标注。** 截断到 $O(x^{15})$ 的级数、dlog-Padé 估计的 $x_c$、有限尺寸 ED 本征值，在脚本里都成了同样的裸浮点数。
 - **检查与推导共用代码。** 复用推导中的稳定子映射或基变换来检查，只能发现笔误，发现不了映射本身的错误。
 
-::: info 端到端靶点
-Weyl v0.1 以**$\mathbb{Z}_2$ toric code 的 rough–smooth 柱面边界相变**为端到端靶点，分两步。Stage A 对应 $\kappa_1 = \kappa_2 = 0$、$J \to \infty$ 的投影极限：编译器从拓扑序类型自动推出边界有效代数，执行 pCUT 至 14 阶（余项 $O(x^{15})$），并将所有系数与 Jordan–Wigner 自由费米子精确解逐项作有理数比对。Stage B 进入有限体能隙 $J \in \{1, 2\}$，在准一维边界微扰模型上执行三参数 $(x, \kappa_1, \kappa_2)$ 多粒子 pCUT 至总阶 10 阶，经由独立双双精度（double-double）ED 裁判差分核验，再用 dlog-Padé 外推临界点 $x_c$ 与临界指数 $z\nu$。
+::: info 端到端物理工作流
+Weyl v0.1 已覆盖微扰理论、实验反演、拓扑边界与形式化认证等多条端到端测试闭环：
+
+- **$\mathbb{Z}_2$ Toric Code 边界相变（Stage A & B）：** $\kappa_1 = \kappa_2 = 0$ 时 14 阶 pCUT 与自由费米子精确比对，$J \in \{1, 2\}$ 时总阶 10 阶多参数 pCUT 由双双精度 ED 与 dlog-Padé 交叉核验（`examples/toric_boundary.weyl`）。
+- **$\mathrm{La}_2\mathrm{CuO}_4$ 自旋波闭环：** 四阶正方 Hubbard SW 交换结合线性自旋波拟合 $10\,\mathrm{K}$ 与 $295\,\mathrm{K}$ 非弹性中子散射数据，并执行 AIC 模型比对（`examples/la2cuo4_spin_wave.weyl`）。
+- **$D(S_3)$ 边界相变：** $\mathbb{Z}_3$、$\mathbb{Z}_2$ 与平凡子群边界（$q = 2, 3, 6$）纯阶至 10/10/8、$(x, \kappa)$ 总阶至 6，由 Potts 与 $\mathbb{C}[S_3]$ 边 ED 核验（`examples/ds3_*_pcut.weyl`）。
+- **符号 $\mathrm{SU}(2)$ 自旋流形与推导链：** 保留符号 $H_0$ 分母的低能流形提取、自旋-1 Kanamori 二聚体、SW → 算符 pCUT / `inverse_fourier` / 多尺度 SW 组合链（`examples/spin_symbolic_sw.weyl`、`examples/chained_operator.weyl`、`examples/multiscale_sw.weyl`）。
+- **M7 Lean 4 认证：** 扭曲量子双对称性普查（$D_4$ 与 $Q_8$ 全部 146 个非恒等 $S, T$ 对称性）、Core 弦图推导、SW 代数证书以及 Mathlib 语义桥。
 :::
 
 ## 类型即表示
@@ -50,9 +56,10 @@ ok: `examples/toric_boundary.weyl` passed all static checks
 # 2. 打印每个声明推导出的类型与误差标签
 $ weylc explain examples/toric_boundary.weyl
 
-# 3. 完整流水线：pCUT 展开、自由费米子与 ED 裁判、dlog-Padé 外推
+# 3. 完整流水线：pCUT/SW 展开、独立裁判、外推与数据拟合
 $ weylc run examples/toric_boundary.weyl
-$ weylc run examples/toric_boundary.weyl --order 8 --wall-minutes 30   # 展开最高 8 阶，各阶段共享 30 分钟预算
+$ weylc run examples/toric_boundary.weyl --order 8 --wall-minutes 30   # 限制展开最高阶与共享墙钟预算
+$ weylc run --hide-effective examples/spin_symbolic_sw.weyl            # 省略完整有效哈密顿量（另支持 --hide-observables）
 
 # 4. 列出全称定理，并用 Lean 4 后端核验其中一条
 $ weylc theorem

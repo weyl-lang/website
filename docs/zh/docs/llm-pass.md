@@ -34,9 +34,11 @@ weylc mcp examples/quantum_double_boundary.weyl examples/ribbon_composition.weyl
 | `weyl.run.telemetry` | 只读 | 拉取结构化遥测记录流与确定性诊断 `hints` |
 | `weyl.rewrite.propose` | 重写提案 | 提交 SIR 候选重写；仅当可信内核验证精确代数等价后生效（数值裁判不能放行） |
 | `weyl.budget.status` | 只读 | 查询当前会话剩余的 CPU 时、墙钟分钟、内存、磁盘与动作次数配额 |
-| `lean_goal_state`、`lean_apply_tactic`、`lean_search_lemma`、`lean_check` | 证明提案 | 为 `theorem` 的断言搜索证明：Lean 接受的策略才保留（拒绝 `sorry`、`native_decide` 与新公理）；只有 `lean_check` 重新检查整个文件并审计公理后，断言才算得证。每次调用记为一个 `lean.tool` 动作 |
+| `lean_goal_state`、`lean_apply_tactic`、`lean_search_lemma`、`lean_check` | 证明提案 | 为 `theorem` 的断言搜索证明：Lean 接受的策略才保留（拒绝 `sorry`、`native_decide` 与新公理）；只有 `lean_check` 重新检查整个文件并审计公理后，断言才算得证。传入 `source` 或 `file` 会替换当前定理源码：未改动定理保留已有策略，修改或删除定理会使对应证明会话失效，加载失败后须提供有效源码才能继续。每次调用记为一个 `lean.tool` 动作 |
 
-计划可用的 Pass 取决于当前活动 `.weyl` 程序，`weyl.passes.list` 返回的正是这一集合（`pcut.coeffs`、`cluster.eval`、`sw.expand`、`sw.observables`、`series.dlog_pade`、`oracle.free_fermion`、`oracle.ed`、`oracle.sw_spectrum`，以及由 `require` 语句生成的 `gate.uncertainty` / `gate.fallback` 门控）。可调参数包括展开阶数的推进节奏、团簇枚举顺序与分片、素数域个数 $K$、内存预算、ED 的柱面尺寸与扇区以及重试策略。
+计划可用的 Pass 取决于当前活动 `.weyl` 程序，`weyl.passes.list` 返回的正是这一集合（`pcut.coeffs`、`cluster.eval`、`sw.expand`、`sw.observables`、`series.dlog_pade`、`oracle.free_fermion`、`oracle.ed`、`oracle.double`、`oracle.sw_spectrum`，以及由 `require` 语句生成的 `gate.uncertainty` / `gate.fallback` 门控）。可调参数包括展开阶数的推进节奏、团簇枚举顺序与分片、素数域个数 $K$、内存预算、ED 的柱面尺寸与扇区以及重试策略。
+
+CLI（`weylc run --json`）与 MCP 共享同一份权威的类型化 `VerificationRecord` 列表（`weyl-types::verdict`），统一覆盖精确检查、数值裁判、数据拟合与 Lean 证书。当精确层超出预算时，驱动会发出带 `InconclusiveCause::ResourceLimit` 的类型化 `exact.budget` 验证记录，而不是静默丢弃该义务。
 
 ## 提案-验证闭环与动作 Schema
 
@@ -155,7 +157,7 @@ $$\text{input\_sha256}_k = \operatorname{SHA256}\!\left(\text{source\_sha256} \,
 
 借助这份日志，运行 `weylc replay run.jsonl` 即可在完全无 LLM 的离线环境中复现整个推导：编译器直接从日志恢复源码并按序重演每条动作，逐条比对 `result_sha256`，任何单字节偏差都会立即报错。
 
-用 `weylc replay run.jsonl --evidence evidence.json` 导出 `weyl.evidence`。`claims` 记录声明及诊断，`runs` 记录运行状态、裁判结论与证明结果。查看 `obligations.pending` 可找到仍需处理的条件，已解决的条件列在 `obligations.resolved`。
+用 `weylc replay run.jsonl --evidence evidence.json` 导出 `weyl.evidence` 并报告日志所用的结果格式：`v2` 格式将投影自旋模型、交换系数、数值与符号观测量以及谱误差均纳入 `result_sha256` 哈希，旧日志则按原有 `legacy` 覆盖范围重放；通过一次比对只消解该比对节点自身的义务。`claims` 记录声明及诊断，`runs` 记录运行状态、裁判结论与证明结果，`obligations.pending` 与 `obligations.resolved` 分别列出待处理与已消解的条件。
 
 ```rust
 // crates/weyl-mcp/src/replay.rs — 追加写哈希链重放日志结构

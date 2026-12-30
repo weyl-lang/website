@@ -305,20 +305,41 @@ The `weyl-types` unit test `type_rules_hermiticity_and_pcut_diagnostics` covers 
 
 ## 10. Diagnostic catalogue
 
+The authoritative list of active diagnostic codes (`DiagCode` in `weyl-syntax/src/diag.rs`):
+
 | Code | Rule | Meaning |
 | :--- | :--- | :--- |
-| `E0101` | Mul, Add, Comm, T-Ham | operand is not an operator, or algebras differ |
-| `E0201` | affine index reduction | index crosses an open boundary, or a template overlaps itself |
+| `E0001` | Syntax / admissibility | lexer error or internal admissibility mismatch between a high-level construct's type and its expansion |
+| `E0002` | Syntax | parse error, unknown declaration form, or exceeded expression nesting limit |
+| `E0003` | Syntax | unclosed delimiter (`{`, `⟨`, etc.) in a script or expression |
+| `E0101` | Kind-Check | operand is not an operator, algebras differ, or unrecognized physical identity clause |
+| `E0201` | Index-Infer | index crosses an open boundary, template overlaps itself, or ill-typed Core/diagram rule |
+| `E0210` | Index-Infer | unbound repeated lattice/momentum index, or `Σ` binder shadows a declared `given` |
 | `E0301` | T-Ham | claimed Hermitian, but the synthesized class is not `Herm` |
+| `E0302` | T-Ham | claimed unitary or projector refinement fails |
 | `E0303` | T-Ham | support diameter exceeds $R_{\max}$ |
-| `E0305` | T-Ham | a fermion-parity-odd term, or a term of nonzero (or undecidable) $\mathbb{Z}_N$ parafermion charge |
-| `E0330` | ClaimEq | a non-Exact value in an exact equality |
-| `E0331` | `require` | truncation order insufficient, or the required epistemic component missing |
-| `E0340` | T-Braid, normal form | a claimed operator identity fails, or is not decided |
-| `E0412` | T-Pcut | non-integer coefficient; equidistant spectrum not guaranteed |
+| `E0305` | T-Ham | fermion-parity-odd term, nonzero/undecidable $\mathbb{Z}_N$ parafermion charge, or frame mismatch |
+| `E0306` | T-Ham | statistics / commutation-relation mismatch (e.g. bosonic commutator claimed for fermions) |
+| `E0311` | T-Bdy | declared boundary condensate disagrees with derived subgroup, or uncompensated net charge |
+| `E0320` | Conserves | `claim H conserves …` violated against $\mathrm{Cons}(H)$ |
+| `E0330` | Err-Lattice | non-Exact value used in an exact equality (`ClaimEq`) |
+| `E0331` | Err-Lattice | `require` truncation order insufficient, or required epistemic component missing |
+| `E0340` | T-Braid | claimed braiding phase or exchange relation disagrees with $\varepsilon(g_a, g_b)$ |
+| `E0341` | ClaimEq | exact operator, scalar, or algebraic equality claim is refuted |
+| `E0342` | Claim | claim is undecided (normal-form/site-order/coverage/prerequisite/resource limit) |
+| `E0343` | Claim | claim form is unsupported by the decision procedure |
+| `E0350` | Cocycle | 2-/3-cocycle condition violated or cohomology verification budget exceeded |
+| `E0360` | Lagrangian | boundary subgroup is not Lagrangian (non-bosonic, gapless, or underconstrained) |
+| `E0370` | NonAbelian-Topo | invalid fusion category / F-symbol (e.g. pentagon violation) or quantum-double orientation error |
+| `E0371` | NonAbelian-Topo | non-abelian `Ungraded` algebra mismatch or string-net coherence failure |
+| `E0372` | NonAbelian-Topo | invalid Lagrangian algebra, cocycle/phase obstruction, or failed Core derivation verification |
+| `E0373` | NonAbelian-Topo | microscopic boundary realization mismatch ($n^\partial \neq n$) or PEPS/MPO pulling-through failure |
+| `E0374` | T-Solve | `solve` contract error (non-exact quantity or undeclared unknown) |
+| `E0375` | T-Solve | `solve` equation invariance or solver precondition failure |
+| `W0376` | T-Solve | warning: `solve` completeness/exhaustiveness could not be certified by Lean |
+| `E0412` | T-Pcut / T-SW | expansion precondition failed (non-equidistant $H_0$, unsupported geometry, symbolic scale, or sector) |
 | `E0413` | T-Pcut | terms of $H_0$ do not commute pairwise |
-| `E0510` | Add, primitives | dimension mismatch (modulo `units` relations) |
-| `E0520` | Add, T-Sym | $\mathcal{T}$ / $\mathcal{P}$ parity mismatch, a term breaks a declared symmetry, or a representation claim fails |
-| `E0521` | Add, primitives | $O(3)$ character mismatch |
-| `E0530` | division, `log` | argument has type `Zero` |
-| `E0001` | admissibility check | internal error: a high-level construct's type disagrees with its expansion |
+| `E0510` | T-Dim | dimension mismatch (modulo `units` relations) |
+| `E0520` | T-Sym | $\mathcal{T}$ / $\mathcal{P}$ parity mismatch, symmetry breaking, or representation claim failure |
+| `E0521` | T-Sym | $O(3)$ polar/axial vector character mismatch |
+| `E0530` | T-Select | forbidden selection rule (`Zero` type in division/`log` or non-zero claim) |

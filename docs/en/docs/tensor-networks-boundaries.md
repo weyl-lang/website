@@ -124,6 +124,8 @@ For the four boundary types of $D(S_3)$, take the dot product of the multiplicit
 
 The diagonal is $(6,3,6,3)$. Counting only double cosets gives $(6,2,2,1)$. For instance, with $S_3$ at both ends the single double coset has stabilizer $S_3$, which has three irreducible representations.
 
+Perturbative boundary phase transitions out of these $D(S_3)$ fixed points—built with `doubleCylinder` and `boundaryFields` (`examples/ds3_z3_boundary_pcut.weyl`, `examples/ds3_boundary_pcut.weyl`, `examples/ds3_rough_boundary_pcut.weyl`)—are computed by high-order pCUT and checked against Potts and raw $\mathbb{C}[S_3]$ edge ED (see [High-Order pCUT](./pcut-perturbation)). For twisted doubles $D^\omega(G)$ and the M7 Lean 4 certification census of all 146 nonidentity $S, T$ symmetries across $D_4$ and $Q_8$, see [Lean 4 Theorem-Proving Backend](./lean-proving).
+
 ## Bulk-to-Boundary Functors & Domain Walls (Folding Trick)
 
 When a bulk anyon $a \in \mathcal{C}$ approaches a gapped boundary $\partial \Lambda$ labeled by $\mathcal{A}$, it maps via the **bulk-to-boundary condensation functor**
@@ -175,7 +177,7 @@ claim  U Z(0) U† = X(0) * X(1)
 claim  D(ℤ₂) ≁_LU D^ω(ℤ₂)
 ```
 
-When an MPO fails pulling-through (`examples/peps_pulling_through_invalid.weyl`), `weylc check` rejects it with **E0373** and reports the exact failing leg names, index coordinates, and `lhs` / `rhs` amplitudes. For finite-depth LU equivalence, `LUCircuit` verifies disjoint layer supports, exact unitarity (or $\eta$-unitarity via $\eta^{-1} B^\dagger \eta$), and layer-by-layer conjugation $U H_0 U^\dagger = H_1$, while LU non-equivalence (`≁_LU`) is separated by exact invariants (torus GSD, modular $T$-spectrum, and $H^3$ class).
+When an MPO fails pulling-through (`examples/peps_pulling_through_invalid.weyl`), `weylc check` rejects it with **E0373** and reports the exact failing leg names, index coordinates, and `lhs` / `rhs` amplitudes. For finite-depth LU equivalence, `LUCircuit` verifies disjoint layer supports, exact unitarity (or $\eta$-unitarity via $\eta^{-1} B^\dagger \eta$), and layer-by-layer conjugation $U H_0 U^\dagger = H_1$. For LU non-equivalence (`≁_LU`), exact invariants (torus GSD, modular $T$-spectrum, and $H^3$ class) are separated and Lean certifies the invariant separation (`theorem separated`), while physical local-unitary preservation of the compared invariant remains an explicit `open` obligation (rather than closing `noLU`), so overall verification stays `inconclusive` until that physical premise is proved.
 
 ## How Weyl Verifies Boundary Hamiltonians
 

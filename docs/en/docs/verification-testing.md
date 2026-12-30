@@ -155,6 +155,6 @@ Running the same derivation under the built-in heuristic scheduler, a random sch
 
 ## Continuous integration and nightly runs
 
-The build workflow selects Cargo packages by changed file paths and tests those packages with all features enabled. Changes under `lean/` also select `weyl-lean` and trigger a WeylLib build.
+The **Build** workflow selects affected Cargo packages by changed file paths and tests them with all features enabled—and runs the full workspace whenever `Cargo.toml`, `Cargo.lock`, `DESIGN.md`, `examples/`, `lean/`, or `.github/workflows/` changes. Changes touching `lean/`, `weyl-lean`, or `weylc` also rebuild `WeylLib`. Architecture invariants are enforced on every PR by `cargo run -p xtask -- check-layers`, which verifies the seven-layer dependency DAG, `weyl-oracle` isolation (normal + dev dependencies) from `weyl-cas`/`weyl-series`/`weyl-egraph`/`weyl-symtft`, `weyl-mcp`/`weyl-hir` and `weyl-symtft`/`weyl-sir` independence, `weyl_sir::hir` confinement, and `weyl-topo` runtime isolation.
 
-Nightly jobs cover workspace physics tests, dependency advisories, benchmark gates, Lean library verification, and parser fuzzing. The nightly workflow also replays the toric boundary MCP log and exports [verification results](./llm-pass).
+The **Nightly** workflow runs daily on the entire workspace: dependency advisories, the A/B benchmark gate (`cargo run -p xtask -- bench-gate --against HEAD~1`), gold-standard physics tests including ignored suites, full `WeylLib` verification, and parser fuzzing. It also drives a recorded MCP scheduling session through `cargo run -p xtask -- nightly-replay <weylc> <program> <log>` and verifies deterministic offline replay via `weylc replay --evidence` ([LLM Pass](./llm-pass)).

@@ -124,6 +124,8 @@ solve for a such that  a a = a,  a Ω = Ω,  S[a] = a,  T[a] = a   modulo G   fo
 
 完整简并度的对角元为 $(6,3,6,3)$，仅计双陪集则为 $(6,2,2,1)$。例如，两端都取 $S_3$ 时，唯一双陪集的稳定子是 $S_3$，它有三个不可约表示。
 
+由这些 $D(S_3)$ 固定点出发的微扰边界相变——用 `doubleCylinder` 与 `boundaryFields` 构造（`examples/ds3_z3_boundary_pcut.weyl`、`examples/ds3_boundary_pcut.weyl`、`examples/ds3_rough_boundary_pcut.weyl`）——由高阶 pCUT 展开并与 Potts 及原始 $\mathbb{C}[S_3]$ 边 ED 交叉核验（见[高阶 pCUT](./pcut-perturbation)）。关于扭曲量子双 $D^\omega(G)$ 以及 $D_4$、$Q_8$ 全部 146 个非恒等 $S, T$ 对称性的 M7 Lean 4 认证普查，见[Lean 4 定理证明后端](./lean-proving)。
+
 ## 体–边凝聚函子与畴壁（折叠技巧）
 
 当体相任意子 $a \in \mathcal{C}$ 靠近标记为 $\mathcal{A}$ 的有能隙边界 $\partial \Lambda$ 时，它通过**体–边凝聚函子**映射到边界激发的融合范畴：
@@ -175,7 +177,7 @@ claim  U Z(0) U† = X(0) * X(1)
 claim  D(ℤ₂) ≁_LU D^ω(ℤ₂)
 ```
 
-当用户写错 MPO 导致拉穿条件失败时（`examples/peps_pulling_through_invalid.weyl`），`weylc check` 以 **E0373** 报错并精确指出失败腿名、指标坐标以及左右两侧振幅。有限深度 LU 见证检查器验证每层门支撑互不相交、幺正性（含度规下的 $\eta^{-1} B^\dagger \eta$）以及逐层共轭 $U H_0 U^\dagger = H_1$；不等价一侧（`≁_LU`）则由环面 GSD、模 $T$ 谱与 $H^3$ 上同调类等精确不变量分离。
+当用户写错 MPO 导致拉穿条件失败时（`examples/peps_pulling_through_invalid.weyl`），`weylc check` 以 **E0373** 报错并精确指出失败腿名、指标坐标以及左右两侧振幅。有限深度 LU 见证检查器验证每层门支撑互不相交、幺正性（含度规下的 $\eta^{-1} B^\dagger \eta$）以及逐层共轭 $U H_0 U^\dagger = H_1$；对于 LU 不等价（`≁_LU`），精确不变量（环面 GSD、模 $T$ 谱与 $H^3$ 上同调类）的分离由 Lean 认证（`theorem separated`），而所比较不变量在物理局域幺正变换下的保持性则作为显式的 `open` 义务保留（不再闭合 `noLU`），因此在该物理前提得证之前，整体验证状态保持为 `inconclusive`。
 
 ## Weyl 如何校验边界哈密顿量
 
